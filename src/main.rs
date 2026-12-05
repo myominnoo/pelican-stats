@@ -363,7 +363,7 @@ impl eframe::App for App {
                     let col = if ok { pal(ui.ctx()).success } else { pal(ui.ctx()).quiet };
                     // same look as the title-bar buttons: framed card, 6 px corners, tight 22 px, padding 6 x 1
                     ui.spacing_mut().button_padding = egui::vec2(6.0, 1.0);
-                    let r = ui.add(egui::Button::new(RichText::new(text).color(col)).min_size(egui::vec2(0.0, TITLE_CONTROL_HEIGHT)))
+                    let r = ui.add(egui::Button::new(RichText::new(text).size(TYPE_SMALL).color(col)).min_size(egui::vec2(0.0, TITLE_CONTROL_HEIGHT)))
                         .on_hover_cursor(egui::CursorIcon::PointingHand).on_hover_text(tip);
                     if r.clicked() { self.settings_section = 2; self.show_settings = true; }
                 });
