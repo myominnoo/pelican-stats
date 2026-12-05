@@ -130,7 +130,13 @@ impl Setup {
                 self.pkgs.iter().map(|p| match p { packages::Problem::Missing(n) => format!("{n}: missing"), packages::Problem::Wrong(n, w, h) => format!("{n}: {h}, needs {w}") }).collect::<Vec<_>>().join("\n"));
         }
         match &step {
-            Step::Working(msg, f) => { ui.add_space(8.0); ui.add(egui::ProgressBar::new(*f).text(msg.as_str()).fill(pl.accent).animate(true)); }
+            // Pelican Down style: the words on their own line, a thin bar under them
+            Step::Working(msg, f) => {
+                ui.add_space(8.0);
+                ui.label(RichText::new(msg.as_str()).color(pl.txt));
+                crate::look::bar(ui, *f, true);
+                ui.ctx().request_repaint_after(std::time::Duration::from_millis(200));
+            }
             Step::Failed(e) => { ui.add_space(8.0); ui.label(RichText::new(format!("Could not finish: {e}")).color(pl.err)); }
             _ => {}
         }
