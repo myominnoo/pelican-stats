@@ -360,7 +360,9 @@ impl eframe::App for App {
                     ui.separator();
                     let (text, tip, ok) = self.setup.status_line();
                     let col = if ok { pal(ui.ctx()).success } else { pal(ui.ctx()).quiet };
-                    let r = ui.add(egui::Button::new(RichText::new(text).size(TYPE_SMALL).color(col)).frame(false).min_size(egui::vec2(0.0, 18.0)))
+                    // 8 px each side, so the hover outline doesn't touch the text
+                    ui.spacing_mut().button_padding.x = 8.0;
+                    let r = ui.add(egui::Button::new(RichText::new(text).size(TYPE_SMALL).color(col)).frame(false).min_size(egui::vec2(0.0, 20.0)))
                         .on_hover_cursor(egui::CursorIcon::PointingHand).on_hover_text(tip);
                     if r.hovered() { ui.painter().rect_stroke(r.rect, 4.0, egui::Stroke::new(1.0_f32, pal(ui.ctx()).line), egui::StrokeKind::Inside); }
                     if r.clicked() { self.settings_section = 2; self.show_settings = true; }
