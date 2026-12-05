@@ -313,6 +313,24 @@ fn draw_graph(ui: &mut egui::Ui, g: &Graph) {
     p.text(egui::pos2(rect.left() + 4.0, plot.top() - 4.0), egui::Align2::LEFT_BOTTOM, yl, FontId::proportional(13.0), ACCENT);
 }
 
+/// The original names "Menlo-Regular"/"Monaco" (fixed-pitch, Results) and "Helvetica" in its binary.
+/// Use the system copies when present; otherwise keep egui's built-in Hack / Ubuntu-Light.
+fn install_fonts(ctx: &egui::Context) {
+    let mut fonts = egui::FontDefinitions::default();
+    let mut add = |name: &str, paths: &[&str], fam: egui::FontFamily| {
+        for p in paths {
+            if let Ok(bytes) = std::fs::read(p) {
+                fonts.font_data.insert(name.into(), egui::FontData::from_owned(bytes));
+                fonts.families.entry(fam).or_default().insert(0, name.into());
+                return;
+            }
+        }
+    };
+    add("menlo", &["/System/Library/Fonts/Menlo.ttc", "/System/Library/Fonts/Monaco.ttf"], egui::FontFamily::Monospace);
+    add("helvetica", &["/System/Library/Fonts/Helvetica.ttc"], egui::FontFamily::Proportional);
+    ctx.set_fonts(fonts);
+}
+
 fn nice(v: f64) -> String {
     let a = v.abs();
     if a >= 1000.0 || a == 0.0 { format!("{:.0}", v) } else if a >= 10.0 { format!("{:.1}", v) } else { format!("{:.3}", v).trim_end_matches('0').trim_end_matches('.').to_string() }
@@ -339,6 +357,7 @@ fn main() -> eframe::Result<()> {
     opts.viewport = vp;
     eframe::run_native("Pelican Stats", opts, Box::new(move |cc| {
         cc.egui_ctx.set_visuals(egui::Visuals::light());
+        install_fonts(&cc.egui_ctx);
         Ok(Box::new(App::new(shot)))
     }))
 }

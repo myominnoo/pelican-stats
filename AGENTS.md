@@ -23,6 +23,19 @@ Build: `cargo build`. Self-check: `cargo run -- --screenshot shots/now.png` (sho
 - `auto.dta` — vendor example data. Do not copy it; Pelican Stats ships its own synthetic `sysuse` data.
 - `stata.lic`, `isstata.140` — licence files. Never read, copy or commit them.
 
+## Fonts
+Full design notes on Craft Anything (fonts, type scale, themes, spacing): `docs/craft-anything-design.md`.
+
+- Pelican Stats: Menlo (results/commands) and Helvetica (UI) from `/System/Library/Fonts`, falling back to egui's Hack / Ubuntu-Light (`install_fonts` in `src/main.rs`). The Stata binary names Menlo-Regular, Monaco, Helvetica and Courier.
+
+## Reference: Craft Anything source at /Users/myominnoo/Documents/References/craft-anything-main (read-only)
+The tool that builds and checks this project (Rust workspace, egui UI). Useful places:
+- `AGENTS.md`, `CLAUDE.md`, `docs/` — its own conventions and docs.
+- `crates/ui-egui/src/theme.rs` — its egui theme. Fonts: **Figtree** (variable, proportional UI) and **JetBrains Mono** (monospace), embedded from `assets/fonts/`; extra script fallbacks (e.g. Nanum Gothic, BIZ UDPGothic).
+- `apps/craft-anything-web/src/viewer.rs` — web viewer, uses **DM Sans** (Regular/Bold).
+- `crates/engine/src/tools/` — tool implementations (reports, website capture…); `crates/ai/src/rebuild/` — the rebuild/check loop.
+- Licensed MIT/Apache-2.0; its fonts are OFL. Copy nothing without keeping their licences.
+
 ## Rules for future work
 - Write our own code from the rules; never paste decompiled code or Stata text/help into this repo.
 - Mark any formula not confirmed from the binary, ado-files or manuals as `estimated` in mechanics.json.

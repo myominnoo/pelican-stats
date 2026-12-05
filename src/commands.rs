@@ -281,12 +281,14 @@ impl Interp {
             };
             if c == "replace" {
                 let i = self.ds.vars.iter().position(|v| v.name == name).ok_or(format!("variable {name} not found"))?;
-                let mut changed = 0;
+                let mut changed = 0; let mut to_missing = 0;
                 match &mut self.ds.vars[i].col {
-                    Col::Num(x) => for r in 0..n { if m[r] { let v = vals[r].clone(); if matches!(v, Value::Str(_)) { return Err("type mismatch".into()); } if !(x[r] == v.num() || x[r].is_nan() && v.num().is_nan()) { changed += 1; } x[r] = v.num(); } },
+                    Col::Num(x) => for r in 0..n { if m[r] { let v = vals[r].clone(); if matches!(v, Value::Str(_)) { return Err("type mismatch".into()); } if !(x[r] == v.num() || x[r].is_nan() && v.num().is_nan()) { changed += 1; if v.num().is_nan() { to_missing += 1; } } x[r] = v.num(); } },
                     Col::Str(x) => for r in 0..n { if m[r] { if let Value::Str(s) = &vals[r] { if &x[r] != s { changed += 1; } x[r] = s.clone(); } else { return Err("type mismatch".into()); } } },
                 }
-                t(format!("({changed} real change{} made)", if changed == 1 { "" } else { "s" }));
+                // sub_10044cb70: "(%d real change(s) made[, %d to missing])"
+                let tm = if to_missing > 0 { format!(", {to_missing} to missing") } else { String::new() };
+                t(format!("({changed} real change{} made{tm})", if changed == 1 { "" } else { "s" }));
             } else {
                 if !valid_name(&name) { return Err(format!("{name} invalid name")); }
                 if self.ds.vars.iter().any(|v| v.name == name) { return Err(format!("variable {name} already defined")); }
@@ -370,7 +372,7 @@ impl Interp {
             let is_id = self.ds.vars[0].name == "id";
             if let Col::Num(x) = &mut self.ds.vars[0].col { if is_id { for (i, v) in x.iter_mut().enumerate() { *v = i as f64 + 1.0; } } }
             self.ds.changed = true;
-            t(format!("Number of observations (_N) was {cur}, now {n}."));
+            t(format!("number of observations (_N)  was {cur}, now {n}")); // sub_1008bc420
         } else if is("histogram", 4) {
             self.need_data()?;
             let i = *self.ds.varlist(&p.args)?.first().ok_or("varname required")?;

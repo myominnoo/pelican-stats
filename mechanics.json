@@ -1,11 +1,72 @@
-{"version": 1, "values": [
- {"name": "estimation header label", "group": "output", "value": "Number of obs   = ", "source": "function 0x1007df2c0"},
- {"name": "estimation header column", "group": "output", "value": 50, "source": "function 0x1007df2c0"},
- {"name": "obs count width", "group": "output", "value": 10, "source": "function 0x1007df2c0"},
- {"name": "detail column width", "group": "output", "value": 11, "source": "function 0x10098dd60"},
- {"name": "detail smallest/largest shown", "group": "output", "value": 4, "source": "function 0x10098dd60"},
- {"name": "chi2 df", "group": "statistics", "value": "(r-1)*(c-1)", "source": "function 0x100946ec0"},
- {"name": "std dev divisor", "group": "statistics", "value": "n-1", "estimated": true},
- {"name": "confidence level", "group": "statistics", "value": 95, "unit": "%", "estimated": true},
- {"name": "two-sample t test variances", "group": "statistics", "value": "equal", "estimated": true}
-]}
+{
+ "version": 1,
+ "values": [
+  {
+   "name": "estimation header label",
+   "group": "output",
+   "value": "Number of obs   = ",
+   "source": "function 0x1007df2c0"
+  },
+  {
+   "name": "estimation header column",
+   "group": "output",
+   "value": 50,
+   "source": "function 0x1007df2c0"
+  },
+  {
+   "name": "obs count width",
+   "group": "output",
+   "value": 10,
+   "source": "function 0x1007df2c0"
+  },
+  {
+   "name": "detail column width",
+   "group": "output",
+   "value": 11,
+   "source": "function 0x10098dd60"
+  },
+  {
+   "name": "detail smallest/largest shown",
+   "group": "output",
+   "value": 4,
+   "source": "function 0x10098dd60"
+  },
+  {
+   "name": "chi2 df",
+   "group": "statistics",
+   "value": "(r-1)*(c-1)",
+   "source": "function 0x100946ec0"
+  },
+  {
+   "name": "std dev divisor",
+   "group": "statistics",
+   "value": "n-1",
+   "estimated": true
+  },
+  {
+   "name": "confidence level",
+   "group": "statistics",
+   "value": 95,
+   "unit": "%",
+   "estimated": true
+  },
+  {
+   "name": "two-sample t test variances",
+   "group": "statistics",
+   "value": "equal",
+   "estimated": true
+  },
+  {
+   "name": "replace to-missing note",
+   "group": "output",
+   "value": ", %d to missing",
+   "source": "function 0x10044cb70"
+  },
+  {
+   "name": "set obs message",
+   "group": "output",
+   "value": "number of observations (_N)  was %d, now %d",
+   "source": "function 0x1008bc420"
+  }
+ ]
+}
