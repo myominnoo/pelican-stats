@@ -11,10 +11,16 @@ const PAGES: [(&str, &str); 3] = [("Settings", "General"), ("Info", "AI"), ("Typ
 impl App {
     /// Draws the Settings window while it is open (task S6).
     pub(crate) fn settings_window(&mut self, ctx: &egui::Context) {
-        if !self.show_settings { return; }
-        let vb = egui::ViewportBuilder::default().with_title("Settings").with_inner_size([700.0, 540.0]).with_min_inner_size([520.0, 360.0]);
+        let vid = egui::ViewportId::from_hash_of("settings");
+        if !self.show_settings { self.settings_shown = false; return; }
+        // Stay above the main window, and come to the front each time it is opened.
+        let mut vb = egui::ViewportBuilder::default().with_title("Settings").with_inner_size([700.0, 540.0]).with_min_inner_size([520.0, 360.0]);
+        if self.screenshot.is_none() {
+            vb = vb.with_always_on_top().with_active(true);
+            if !std::mem::replace(&mut self.settings_shown, true) { ctx.send_viewport_cmd_to(vid, egui::ViewportCommand::Focus); }
+        }
         let mut keep = true;
-        ctx.show_viewport_immediate(egui::ViewportId::from_hash_of("settings"), vb, |ctx, _| {
+        ctx.show_viewport_immediate(vid, vb, |ctx, _| {
             if ctx.input(|i| i.viewport().close_requested() || i.key_pressed(egui::Key::Escape)) { keep = false; }
             egui::CentralPanel::default().frame(egui::Frame::central_panel(&ctx.style()).inner_margin(egui::Margin::ZERO)).show(ctx, |ui| {
                 let full = ui.available_rect_before_wrap();

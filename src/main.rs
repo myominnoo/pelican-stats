@@ -83,6 +83,8 @@ struct App {
     ai_result: Option<Receiver<Result<String, String>>>,
     show_ai: bool,
     last_graph: Option<Graph>,
+    /// Settings was open last frame (to bring it to the front once when it opens).
+    settings_shown: bool,
     setup: setup_ui::Setup,
 }
 
@@ -97,7 +99,7 @@ impl App {
             show_browser: false, selected_var: None, var_filter: String::new(), screenshot, frame: 0, focus_cmd: true, theme: 1, show_settings: false, settings_section: 0, text_size: TYPE_CODE,
             rscript_path, r_connected, r_status_detail,
             ai_backends, ai_selected: 0, ai_prompt: String::new(), ai_language: 0, ai_mode: false,
-            ai_status, ai_result: None, show_ai: false, last_graph: None, setup: setup_ui::Setup::new(),
+            ai_status, ai_result: None, show_ai: false, last_graph: None, settings_shown: false, setup: setup_ui::Setup::new(),
         };
         if !a.setup.ready() { a.settings_section = 2; a.show_settings = true; }
         for l in [
