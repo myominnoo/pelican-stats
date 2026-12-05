@@ -361,11 +361,10 @@ impl eframe::App for App {
                     ui.separator();
                     let (text, tip, ok) = self.setup.status_line();
                     let col = if ok { pal(ui.ctx()).success } else { pal(ui.ctx()).quiet };
-                    // wider, not taller: 12 px each side, so the hover outline doesn't touch the text
-                    ui.spacing_mut().button_padding.x = 12.0;
-                    let r = ui.add(egui::Button::new(RichText::new(text).size(TYPE_SMALL).color(col)).frame(false).min_size(egui::vec2(0.0, 18.0)))
+                    // same look as the title-bar buttons: framed card, 6 px corners, tight 22 px, padding 6 x 1
+                    ui.spacing_mut().button_padding = egui::vec2(6.0, 1.0);
+                    let r = ui.add(egui::Button::new(RichText::new(text).color(col)).min_size(egui::vec2(0.0, TITLE_CONTROL_HEIGHT)))
                         .on_hover_cursor(egui::CursorIcon::PointingHand).on_hover_text(tip);
-                    if r.hovered() { ui.painter().rect_stroke(r.rect, 4.0, egui::Stroke::new(1.0_f32, pal(ui.ctx()).line), egui::StrokeKind::Inside); }
                     if r.clicked() { self.settings_section = 2; self.show_settings = true; }
                 });
             });
