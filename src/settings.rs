@@ -13,10 +13,10 @@ impl App {
     pub(crate) fn settings_window(&mut self, ctx: &egui::Context) {
         let vid = egui::ViewportId::from_hash_of("settings");
         if !self.show_settings { self.settings_shown = false; return; }
-        // Stay above the main window, and come to the front each time it is opened.
+        // A normal window, like every dialog (Pelican Down dialogs.rs); it comes to the front when opened.
         let mut vb = egui::ViewportBuilder::default().with_title("Settings").with_inner_size([700.0, 540.0]).with_min_inner_size([520.0, 360.0]);
         if self.screenshot.is_none() {
-            vb = vb.with_always_on_top().with_active(true);
+            vb = vb.with_active(true);
             if !std::mem::replace(&mut self.settings_shown, true) { ctx.send_viewport_cmd_to(vid, egui::ViewportCommand::Focus); }
         }
         let mut keep = true;
