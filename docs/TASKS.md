@@ -1,7 +1,7 @@
 # Pelican Stats — Implementation tasks (tracker)
 
 Source: `docs/PLAN.md` (sections 6 and 7 are the decisions). Design: `docs/DESIGN.md`.
-Status: A1–A9, S1–S3 done (2026-12-05). Next: S4, after the owner says "proceed".
+Status: A1–A9, S1–S4 done (2026-12-05). Next: S5, after the owner says "proceed".
 
 ## Rules
 1. Do one task at a time. Do the tasks in the given order.
@@ -51,7 +51,7 @@ Tasks (one at a time; R = refactor, F = feature):
 | S1 | [x] | R | Upgrade eframe/egui 0.29 → 0.31 (same as Pelican Down). No visual change. | `Cargo.toml`, `src/main.rs`, `src/setup_ui.rs` | `cargo build && cargo test` |
 | S2 | [x] | R | Add `src/look.rs`: palette, type scale, `theme()`, `card`, `primary`, `seg`, `switch`, `row`, `nav`, `tool`, `icon_button`, `theme_toggle`, `glyph`, `mark` — same API and numbers as Pelican Down (owner's code; later a shared `pelican-look` crate). | `src/look.rs`, `src/main.rs` | `cargo test look::` |
 | S3 | [x] | R | Use `look::theme()` and `look::glyph`; remove our duplicate palette, studio() and glyph code. | `src/main.rs` | `cargo run -- --screenshot shots/s3.png` |
-| S4 | [ ] | F | Title bar like Pelican Down: logo mark, name (Card bold), menus, divider, quiet page title, `seg` for Ask AI / Command, `theme_toggle`, settings `icon_button`. | `src/main.rs` | screenshot vs picture-11 |
+| S4 | [x] | F | Title bar like Pelican Down: logo mark, name (Card bold), menus, divider, quiet page title, `seg` for Ask AI / Command, `theme_toggle`, settings `icon_button`. | `src/main.rs` | screenshot vs picture-11 |
 | S5 | [ ] | F | Toolbar with `look::tool` buttons and glyph icons. | `src/main.rs` | screenshot |
 | S6 | [ ] | F | Settings as a native window (`show_viewport_immediate`), no dim; full-height sidebar with `nav`; `card` groups; footer `primary` Close under the content. | `src/main.rs`, `src/settings.rs` | screenshot of the Settings window |
 | S7 | [ ] | F | Settings controls: `switch`, `seg` (results text size: Small / Normal / Large), no slider. | `src/settings.rs` | screenshot |
@@ -133,4 +133,4 @@ Rule for E3 onward: when a result cannot be the same by design (random numbers, 
 Plan only. Do not divide into tasks until the owner asks.
 
 ## Next action
-Do task S4 only. Then stop and wait for "proceed".
+Do task S5 only. Then stop and wait for "proceed".

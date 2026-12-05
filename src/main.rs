@@ -25,7 +25,8 @@ const TYPE_SECTION: f32 = 16.0;
 const TYPE_CODE: f32 = 11.5;
 const TYPE_LABEL: f32 = TYPE_BODY;
 const TYPE_TINY: f32 = TYPE_CAPTION;
-const TITLE_BAR_HEIGHT: f32 = if cfg!(target_os = "macos") { 32.0 } else { 40.0 };
+/// Same as Pelican Down (ui.rs: top panel 34).
+const TITLE_BAR_HEIGHT: f32 = 34.0;
 // 75% of the earlier 26/30 px, leaving a visible gap above and below.
 /// Title-bar controls are "tight" (pelican-down look::set_tight): 22 px.
 const TITLE_CONTROL_HEIGHT: f32 = 22.0;
@@ -56,7 +57,6 @@ struct App {
     screenshot: Option<String>,
     frame: u32,
     focus_cmd: bool,
-    logo: Option<egui::TextureHandle>,
     theme: u8,
     show_settings: bool,
     settings_section: usize,
@@ -83,7 +83,7 @@ impl App {
         let ai_status = detection_summary(&ai_backends);
         let mut a = App {
             interp: Interp::new(), log: vec![], history: vec![], hist_pos: None, input: String::new(), graph: None,
-            show_browser: false, selected_var: None, var_filter: String::new(), screenshot, frame: 0, focus_cmd: true, logo: None, theme: 1, show_settings: false, settings_section: 0, text_size: TYPE_CODE,
+            show_browser: false, selected_var: None, var_filter: String::new(), screenshot, frame: 0, focus_cmd: true, theme: 1, show_settings: false, settings_section: 0, text_size: TYPE_CODE,
             rscript_path, r_connected, r_status_detail,
             ai_backends, ai_selected: 0, ai_prompt: String::new(), ai_language: 0, ai_mode: false,
             ai_status, ai_result: None, show_ai: false, setup: setup_ui::Setup::new(),
@@ -211,7 +211,7 @@ impl eframe::App for App {
         }
 
         let pl = pal(ctx);
-        // ---------- Craft Anything-style title bar: identity and menus · workspace controls ----------
+        // ---------- title bar, as Pelican Down chrome.rs top(): mark, name, menus, divider, page title · controls ----------
         let title_dark = ctx.style().visuals.dark_mode;
         let title_pl = palette(title_dark);
         egui::TopBottomPanel::top("title").exact_height(TITLE_BAR_HEIGHT)
@@ -225,18 +225,9 @@ impl eframe::App for App {
                 ui.spacing_mut().button_padding = egui::vec2(6.0, 1.0);
                 ui.spacing_mut().item_spacing.x = 8.0;
                 ui.add_space(BAR_INSET);
-                if self.logo.is_none() {
-                    if let Some((w, h, px)) = logo_rgba() {
-                        let img = egui::ColorImage::from_rgba_unmultiplied([w as usize, h as usize], &px);
-                        self.logo = Some(ui.ctx().load_texture("logo", img, egui::TextureOptions::LINEAR));
-                    }
-                }
-                if let Some(t) = &self.logo {
-                    ui.add(egui::Image::new(t).fit_to_exact_size(egui::vec2(22.0, 22.0)).corner_radius(4));
-                }
+                let (r, _) = ui.allocate_exact_size(egui::vec2(22.0, 22.0), egui::Sense::hover());
+                look::mark(ui.painter(), r, look::of(title_dark));
                 ui.label(RichText::new("Pelican Stats").font(bold(TYPE_CARD)).color(title_pl.cmd));
-                ui.spacing_mut().item_spacing.x = 8.0;
-                ui.add_space(4.0);
                 ui.menu_button("File", |ui| {
                     if ui.button("Open data…").clicked() { ui.close_menu(); self.open_file(); }
                     if ui.button("Save data as…").clicked() { ui.close_menu(); self.save_file(); }
@@ -261,37 +252,48 @@ impl eframe::App for App {
                     if ui.add_enabled(v.is_some(), egui::Button::new("Histogram of selected variable")).clicked() { ui.close_menu(); self.submit(format!("histogram {}", v.unwrap())); }
                 });
                 ui.menu_button("Help", |ui| { if ui.button("Command list").clicked() { ui.close_menu(); self.submit("help".into()); } });
+                let (r, _) = ui.allocate_exact_size(egui::vec2(1.0, 18.0), egui::Sense::hover());
+                ui.painter().vline(r.center().x, r.y_range(), egui::Stroke::new(1.0_f32, title_pl.line));
+                let wide = ui.ctx().screen_rect().width();
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                     if !cfg!(target_os = "macos") {
-                        if ui.add(egui::Button::new("✕").frame(false).min_size(egui::vec2(TITLE_CONTROL_HEIGHT, TITLE_CONTROL_HEIGHT))).on_hover_text("Close").clicked() { ctx.send_viewport_cmd(egui::ViewportCommand::Close); }
+                        let gap = ui.spacing().item_spacing.x;
+                        ui.spacing_mut().item_spacing.x = 0.0;
                         let max = ctx.input(|i| i.viewport().maximized.unwrap_or(false));
-                        if ui.add(egui::Button::new("□").frame(false).min_size(egui::vec2(TITLE_CONTROL_HEIGHT, TITLE_CONTROL_HEIGHT))).on_hover_text("Maximise").clicked() { ctx.send_viewport_cmd(egui::ViewportCommand::Maximized(!max)); }
-                        if ui.add(egui::Button::new("—").frame(false).min_size(egui::vec2(TITLE_CONTROL_HEIGHT, TITLE_CONTROL_HEIGHT))).on_hover_text("Minimise").clicked() { ctx.send_viewport_cmd(egui::ViewportCommand::Minimized(true)); }
+                        if look::window_button(ui, "Close", "Close", true).clicked() { ctx.send_viewport_cmd(egui::ViewportCommand::Close); }
+                        let (g, t) = if max { ("Restore", "Restore") } else { ("Max", "Maximise") };
+                        if look::window_button(ui, g, t, false).clicked() { ctx.send_viewport_cmd(egui::ViewportCommand::Maximized(!max)); }
+                        if look::window_button(ui, "Min", "Minimise", false).clicked() { ctx.send_viewport_cmd(egui::ViewportCommand::Minimized(true)); }
+                        ui.spacing_mut().item_spacing.x = gap;
+                        ui.add_space(4.0);
+                    } else {
                         ui.add_space(8.0);
                     }
-                    ui.separator();
                     if look::icon_button(ui, "Settings", "Settings", true).clicked() { self.show_settings = !self.show_settings; }
-                    ui.separator();
-                    egui::Frame::NONE.fill(title_pl.card).stroke(egui::Stroke::new(1.0_f32, title_pl.line)).corner_radius(4).show(ui, |ui| {
-                        ui.horizontal(|ui| {
-                            ui.spacing_mut().item_spacing.x = 0.0;
-                            ui.selectable_value(&mut self.ai_mode, false, "Command");
-                            ui.selectable_value(&mut self.ai_mode, true, "Ask AI");
-                        });
-                    });
-                    let selected = self.ai_backends.get(self.ai_selected).map(|b| b.name.as_str()).unwrap_or("No AI detected");
-                    egui::ComboBox::from_id_salt("title-ai-backend").selected_text(format!("AI · {selected}")).width(170.0).show_ui(ui, |ui| {
-                        for (index, backend) in self.ai_backends.iter().enumerate() {
-                            ui.selectable_value(&mut self.ai_selected, index, &backend.name);
-                        }
-                        ui.separator();
-                        if ui.button("AI settings…").clicked() {
-                            self.settings_section = 1;
-                            self.show_settings = true;
-                            ui.close_menu();
-                        }
-                    });
+                    // right to left, as Pelican Down: theme, then the mode segment, then the AI choice
                     if look::theme_toggle(ui, &mut self.theme) { set_theme(ctx, self.theme); }
+                    if wide > 760.0 { look::seg(ui, &mut self.ai_mode, &[(false, "Command"), (true, "Ask AI")]); }
+                    if wide > 900.0 {
+                        let selected = self.ai_backends.get(self.ai_selected).map(|b| b.name.as_str()).unwrap_or("No AI detected");
+                        egui::ComboBox::from_id_salt("title-ai-backend").selected_text(format!("AI · {selected}")).width(150.0).show_ui(ui, |ui| {
+                            for (index, backend) in self.ai_backends.iter().enumerate() {
+                                ui.selectable_value(&mut self.ai_selected, index, &backend.name);
+                            }
+                            ui.separator();
+                            if ui.button("AI settings…").clicked() {
+                                self.settings_section = 1;
+                                self.show_settings = true;
+                                ui.close_menu();
+                            }
+                        });
+                    }
+                    if wide > 1040.0 {
+                        let ds = &self.interp.ds;
+                        let page = if !ds.label.is_empty() { ds.label.clone() } else if !ds.path.is_empty() { ds.path.rsplit('/').next().unwrap_or("").to_string() } else { "No data".into() };
+                        ui.with_layout(egui::Layout::left_to_right(egui::Align::Center), |ui| {
+                            ui.add(egui::Label::new(RichText::new(page).color(title_pl.quiet)).truncate());
+                        });
+                    }
                     // the empty middle of the bar drags the window; double-click maximises
                     let r = ui.available_rect_before_wrap();
                     let resp = ui.interact(r, egui::Id::new("title-drag"), egui::Sense::click_and_drag());
@@ -773,7 +775,7 @@ fn logo_rgba() -> Option<(u32, u32, Vec<u8>)> {
 }
 
 /// Room for the macOS traffic lights plus one 8-point spacing step before the logo.
-const BAR_INSET: f32 = if cfg!(target_os = "macos") { 84.0 } else { 12.0 };
+const BAR_INSET: f32 = 8.0 + if cfg!(target_os = "macos") { 72.0 } else { 0.0 };
 
 /// Theme (0 system, 1 light, 2 dark) and the suite type scale, from look.rs.
 fn set_theme(ctx: &egui::Context, v: u8) {
