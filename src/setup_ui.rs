@@ -146,7 +146,8 @@ impl Setup {
             return;
         }
         ui.horizontal(|ui| {
-            ui.add_enabled_ui(!busy && !ok, |ui| {
+            // nothing to install: show no install buttons at all
+            if !ok { ui.add_enabled_ui(!busy, |ui| {
                 let r_found = self.r_found();
                 let label = if matches!(step, Step::Failed(_)) { "Try again" } else if self.r_found() { "Install add-ons" } else { "Install R" };
                 let primary = egui::Button::new(RichText::new(label).font(crate::bold(crate::TYPE_BODY)).color(egui::Color32::WHITE)).fill(crate::BRAND).stroke(egui::Stroke::NONE).min_size(egui::vec2(84.0, crate::CONTROL_HEIGHT));
@@ -154,7 +155,7 @@ impl Setup {
                 if !r_found && ui.button("Install from file…").on_hover_text("For computers without internet").clicked() {
                     if let Some(f) = rfd::FileDialog::new().add_filter("R installer", &["pkg", "exe"]).pick_file() { self.start(&ctx, Some(f)); }
                 }
-            });
+            }); }
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                 if ui.add_enabled(!busy && self.root.exists(), egui::Button::new("Reset…"))
                     .on_hover_text(format!("Delete the private R, its packages and downloads, then set up again:\n{}", self.root.display())).clicked() {
