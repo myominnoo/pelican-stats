@@ -50,7 +50,8 @@ impl App {
         card(ui, |ui| {
             caption(ui, "Appearance");
             row(ui, "Theme", 90.0, |ui| { if look::theme_toggle(ui, &mut self.theme) { set_theme(ctx, self.theme); } });
-            row(ui, "Results text size", 220.0, |ui| { ui.add(egui::Slider::new(&mut self.text_size, 10.0..=18.0).step_by(0.5).suffix(" pt")); });
+            // a segment, as Pelican Down's text size choice; no slider
+            row(ui, "Results text size", 220.0, |ui| { look::seg(ui, &mut self.text_size, &[(10.5_f32, "Small"), (crate::TYPE_CODE, "Normal"), (13.0, "Large")]); });
         });
     }
 
