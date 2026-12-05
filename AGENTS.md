@@ -22,6 +22,12 @@ Build: `cargo build`. Self-check: `cargo run -- --screenshot shots/now.png` (sho
 - `auto.dta` — vendor example data. Do not copy it; Pelican Stats ships its own synthetic `sysuse` data.
 - `stata.lic`, `isstata.140` — licence files. Never read, copy or commit them.
 
+## Pelican suite: Pelican Down
+Pelican Stats is part of the Pelican suite with **Pelican Down**. Its source code is at `/Users/myominnoo/Documents/GitHub/pelican-down` (read-only; do not change it from here).
+1. When the owner says "pelican-down", read that source code.
+2. Make the UI, UX, visual theme, fonts, font sizes and app layout of Pelican Stats the same as Pelican Down. Start with `src/look.rs` (palette, type scale, controls) and `src/chrome.rs` (title bar, side list, layout).
+3. When Pelican Down and `docs/DESIGN.md` differ, follow Pelican Down. Then update `docs/DESIGN.md`.
+
 ## Interface design (source of truth)
 **`docs/DESIGN.md` is the source of truth** for design principles, visual theme, UI/UX, fonts, font sizes and layout. Follow it for all interface work; when code differs, the doc wins. Update the doc first when the owner asks for a design change. `docs/craft-anything-design.md` is background only.
 

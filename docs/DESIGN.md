@@ -1,5 +1,7 @@
 # Pelican Stats — Design (source of truth)
 
+Pelican Stats is part of the **Pelican suite** with Pelican Down (source: `/Users/myominnoo/Documents/GitHub/pelican-down`, read-only). The two apps must look and behave the same. Pelican Down's `src/look.rs` (palette, type scale, controls) and `src/chrome.rs` (title bar, side list, layout) are the reference. When this file and Pelican Down differ, follow Pelican Down, then update this file.
+
 This file is the source of truth for the look and behaviour of Pelican Stats.
 When code and this file differ, this file is correct. Change this file first, then the code.
 `docs/craft-anything-design.md` is background reference only.
@@ -39,28 +41,32 @@ Two themes: Studio Light and Studio Dark. Auto follows the system. The title bar
 - Results, commands, code, numbers, paths: JetBrains Mono.
 - Both are embedded from `assets/fonts/` with their OFL licences.
 
-## 4. Font sizes
-Use these four roles only. Set them one time for the whole app (egui text styles and the `TYPE_*` constants). Do not give a label its own size.
+## 4. Font sizes (same as Pelican Down `look.rs`)
+Steps from Body 13. Set once (egui text styles and the `TYPE_*` constants); do not give a label its own number.
 
 | Role | Size (pt) | Weight / colour | Used for |
 |---|---|---|---|
-| Body | 12 | regular, ink | every label, button, menu, field, dialog text; also the title bar |
-| Title | 12 | bold, ink | app name, window, dialog, pane, card and section titles |
-| Small | 11 | regular, quiet | hints, file paths, status bar |
-| Code | 12.5 | JetBrains Mono | results, commands, code |
+| Body | 13 | regular, ink | labels, buttons, menus, fields, dialog text, title bar |
+| Small | 12 | regular, quiet | hints, paths, status bar |
+| Caption | 10 | bold | chips only |
+| Card | 14 | bold | app name in the title bar, card titles |
+| Section | 16 | bold | page and dialog titles |
+| Code | 11.5 | JetBrains Mono | results, commands, numbers |
 
-Rules:
-1. Titles are bold, not bigger.
-2. Show importance with weight and colour, not size.
-3. The title bar uses Body. It is not larger than the rest of the app.
-4. To add a size or role, change this file first.
+## 4a. Controls (same as Pelican Down)
+- Main window controls 28 px high, padding 12 × 5. Title bar controls are "tight": 22 px, padding 6 × 1.
+- Radii: controls 6, segment cells and side rows 7, dialogs and menus 8, cards 12.
+- Primary button: one per window, brand blue #1659C4 fill, bold white text, at least 84 × 28, at the right of the footer.
+- Theme toggle: three cells (Auto, Light, Dark) on a `side` tile; selected cell is a card with a line border.
+- Side rows: 28 px, icon centred 17 px from the left, label at 34 px; selected = `sel` fill and ink, others quiet.
+- Group cards: `card` fill, 1 px line, radius 12, padding 14 × 12, bold quiet caption first.
 
 Dialogs: every dialog uses the dialog kit in `src/main.rs` (`dialog_dim`, `dialog_frame`, `nav_row`, `page_title`, `group`, `row`):
-- Light dim behind (black 24%). Card radius 10, 1 px `line` border, shadow.
+- Light dim behind (black 24%). Dialog radius 8, 1 px `line` border, shadow.
 - Title strip 30 px, `chrome` fill, title centred, Body bold.
-- Optional sidebar 160 px, `chrome` fill; rows 26 px, icon + label, selected row filled (`separator`), hover `hover`.
-- Page title (Title). Groups: cards radius 10, small bold quiet heading inside, rows 32 px with label left and controls right.
-- Footer 52 px with a primary "Close" (accent) at bottom right. Esc also closes.
+- Optional sidebar 160 px, `chrome` (side) fill; side rows as in 4a.
+- Page title (Section, bold). Group cards as in 4a; rows 32 px with label left and controls right.
+- Footer 52 px with the primary "Close" at bottom right. Esc also closes.
 - A confirmation replaces its button row; it never shares the row with other buttons.
 
 ## 5. Layout
@@ -79,9 +85,9 @@ Dialogs: every dialog uses the dialog kit in `src/main.rs` (`dialog_dim`, `dialo
 | Status: working folder ..................... Vars  Obs      |
 +--------------------------------------------------------------+
 ```
-- Title bar: 32 px high on macOS (40 px elsewhere). Controls 20 px (22 px elsewhere), with a gap to the bar edge.
+- Title bar: 32 px high on macOS (40 px elsewhere). Controls 22 px (tight). App name bold Card 14.
   Left inset 84 px on macOS for the window buttons (12 px elsewhere). Logo 22 x 22 px.
-- Control height everywhere: same as the title bar (20 px macOS, 22 px elsewhere). Button padding: 10 x 2 px. Icons inside controls at 75% size. Menu margin: 6 px.
+- Control height: 28 px in the window, 22 px in the title bar (see 4a). Icons in the theme toggle at 75% size.
 - Spacing steps: 4, 8, 12, 16 px. Use these only.
 - Settings: a centred dialog over a dimmed window, with a navigation rail on the left and cards on the right.
 

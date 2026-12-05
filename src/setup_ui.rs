@@ -117,7 +117,7 @@ impl Setup {
         ui.horizontal(|ui| {
             ui.add_enabled_ui(!busy && !ok, |ui| {
                 let label = if matches!(step, Step::Failed(_)) { "Try again" } else { "Install R" };
-                let primary = egui::Button::new(RichText::new(label).color(egui::Color32::WHITE)).fill(pl.accent);
+                let primary = egui::Button::new(RichText::new(label).font(crate::bold(crate::TYPE_BODY)).color(egui::Color32::WHITE)).fill(crate::BRAND).stroke(egui::Stroke::NONE).min_size(egui::vec2(84.0, crate::CONTROL_HEIGHT));
                 if ui.add(primary).on_hover_text("Use the copy in the app, or download the pinned R and check it").clicked() { self.start(&ctx, None); }
                 if ui.button("Install from file…").on_hover_text("For computers without internet").clicked() {
                     if let Some(f) = rfd::FileDialog::new().add_filter("R installer", &["pkg", "exe"]).pick_file() { self.start(&ctx, Some(f)); }

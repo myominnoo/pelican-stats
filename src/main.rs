@@ -15,20 +15,23 @@ use std::sync::mpsc::{self, Receiver};
 
 // Keep all interface copy at the requested compact size. Results, commands,
 // paths, and numbers retain their separate JetBrains Mono code size.
-// Type scale (docs/DESIGN.md §4): Body 12, Title 12 bold, Small 11, Code 12.5. Set once here.
-const TYPE_BODY: f32 = 12.0;
-const TYPE_SMALL: f32 = 11.0;
-const TYPE_CODE: f32 = 12.5;
-const TYPE_SECTION: f32 = TYPE_BODY;
-const TYPE_CARD: f32 = TYPE_BODY;
+// Pelican suite type scale, same as pelican-down (src/look.rs): steps from Body 13.
+const TYPE_BODY: f32 = 13.0;
+const TYPE_SMALL: f32 = 12.0;
+const TYPE_CAPTION: f32 = 10.0;
+const TYPE_CARD: f32 = 14.0;
+const TYPE_SECTION: f32 = 16.0;
+const TYPE_CODE: f32 = 11.5;
 const TYPE_LABEL: f32 = TYPE_BODY;
-const TYPE_CAPTION: f32 = TYPE_SMALL;
-const TYPE_TINY: f32 = TYPE_SMALL;
+const TYPE_TINY: f32 = TYPE_CAPTION;
 const TITLE_BAR_HEIGHT: f32 = if cfg!(target_os = "macos") { 32.0 } else { 40.0 };
 // 75% of the earlier 26/30 px, leaving a visible gap above and below.
-const TITLE_CONTROL_HEIGHT: f32 = if cfg!(target_os = "macos") { 20.0 } else { 22.0 };
-/// Titles are bold, not bigger.
-const TITLE_TYPE: f32 = TYPE_BODY;
+/// Title-bar controls are "tight" (pelican-down look::set_tight): 22 px.
+const TITLE_CONTROL_HEIGHT: f32 = 22.0;
+/// Controls everywhere else: 28 px.
+const CONTROL_HEIGHT: f32 = 28.0;
+/// Page and dialog titles: Section size, bold.
+const TITLE_TYPE: f32 = TYPE_SECTION;
 
 // Studio Light / Studio (dark) tokens from docs/craft-anything-design.md
 #[derive(Clone, Copy)]
@@ -218,11 +221,11 @@ impl eframe::App for App {
             .frame(egui::Frame::none().fill(title_pl.chrome).stroke(egui::Stroke::new(1.0, title_pl.separator)))
             .show(ctx, |ui| {
             *ui.visuals_mut() = studio(title_dark);
-            ui.style_mut().text_styles.insert(TextStyle::Body, FontId::new(TITLE_TYPE, egui::FontFamily::Proportional));
-            ui.style_mut().text_styles.insert(TextStyle::Button, FontId::new(TITLE_TYPE, egui::FontFamily::Proportional));
+            ui.style_mut().text_styles.insert(TextStyle::Body, FontId::new(TYPE_BODY, egui::FontFamily::Proportional));
+            ui.style_mut().text_styles.insert(TextStyle::Button, FontId::new(TYPE_BODY, egui::FontFamily::Proportional));
             ui.horizontal_centered(|ui| {
                 ui.spacing_mut().interact_size.y = TITLE_CONTROL_HEIGHT;
-                ui.spacing_mut().button_padding = egui::vec2(10.0, 2.0);
+                ui.spacing_mut().button_padding = egui::vec2(6.0, 1.0);
                 ui.spacing_mut().item_spacing.x = 8.0;
                 ui.add_space(BAR_INSET);
                 if self.logo.is_none() {
@@ -234,7 +237,7 @@ impl eframe::App for App {
                 if let Some(t) = &self.logo {
                     ui.add(egui::Image::new(t).fit_to_exact_size(egui::vec2(22.0, 22.0)).rounding(4.0));
                 }
-                ui.label(RichText::new("Pelican Stats").font(bold(TITLE_TYPE)).color(title_pl.cmd));
+                ui.label(RichText::new("Pelican Stats").font(bold(TYPE_CARD)).color(title_pl.cmd));
                 ui.spacing_mut().item_spacing.x = 8.0;
                 ui.add_space(4.0);
                 ui.menu_button("File", |ui| {
@@ -304,7 +307,7 @@ impl eframe::App for App {
         egui::TopBottomPanel::top("toolbar").show(ctx, |ui| {
             ui.add_space(4.0);
             ui.horizontal(|ui| {
-                let b = |ui: &mut egui::Ui, t: &str, tip: &str| ui.add(egui::Button::new(RichText::new(t).size(TYPE_LABEL)).min_size(egui::vec2(30.0, TITLE_CONTROL_HEIGHT))).on_hover_text(tip).clicked();
+                let b = |ui: &mut egui::Ui, t: &str, tip: &str| ui.add(egui::Button::new(RichText::new(t).size(TYPE_LABEL)).min_size(egui::vec2(30.0, CONTROL_HEIGHT))).on_hover_text(tip).clicked();
                 if b(ui, "📂 Open", "Open a CSV data file") { self.open_file(); }
                 if b(ui, "💾 Save", "Save data as CSV") { self.save_file(); }
                 ui.separator();
@@ -419,13 +422,13 @@ impl eframe::App for App {
         egui::TopBottomPanel::bottom("status").show(ctx, |ui| {
             let ds = &self.interp.ds;
             ui.horizontal(|ui| {
-                ui.label(RichText::new(std::env::current_dir().map(|p| p.display().to_string()).unwrap_or_default()).size(TYPE_CAPTION));
+                ui.label(RichText::new(std::env::current_dir().map(|p| p.display().to_string()).unwrap_or_default()).size(TYPE_SMALL));
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                    ui.label(RichText::new(format!("Vars: {}   Obs: {}{}", ds.vars.len(), ds.nobs(), if ds.changed { "   (modified)" } else { "" })).size(TYPE_CAPTION));
+                    ui.label(RichText::new(format!("Vars: {}   Obs: {}{}", ds.vars.len(), ds.nobs(), if ds.changed { "   (modified)" } else { "" })).size(TYPE_SMALL));
                     ui.separator();
                     let (text, tip, ok) = self.setup.status_line();
                     let col = if ok { pal(ui.ctx()).success } else { pal(ui.ctx()).quiet };
-                    let r = ui.add(egui::Button::new(RichText::new(text).size(TYPE_CAPTION).color(col)).frame(false).min_size(egui::vec2(0.0, 18.0)))
+                    let r = ui.add(egui::Button::new(RichText::new(text).size(TYPE_SMALL).color(col)).frame(false).min_size(egui::vec2(0.0, 18.0)))
                         .on_hover_cursor(egui::CursorIcon::PointingHand).on_hover_text(tip);
                     if r.hovered() { ui.painter().rect_stroke(r.rect, 4.0, egui::Stroke::new(1.0, pal(ui.ctx()).line)); }
                     if r.clicked() { self.settings_section = 2; self.show_settings = true; }
@@ -440,7 +443,7 @@ impl eframe::App for App {
                 ui.selectable_value(&mut self.ai_mode, false, "Command");
                 ui.selectable_value(&mut self.ai_mode, true, "Ask AI");
                 if !self.ai_status.is_empty() {
-                    ui.label(RichText::new(&self.ai_status).size(TYPE_CAPTION).color(if self.ai_result.is_some() { pl.accent } else { pl.quiet }));
+                    ui.label(RichText::new(&self.ai_status).size(TYPE_SMALL).color(if self.ai_result.is_some() { pl.accent } else { pl.quiet }));
                 }
             });
             egui::Frame::none().fill(pl.card).stroke(egui::Stroke::new(1.0, pl.line)).rounding(8.0).inner_margin(egui::Margin::symmetric(12.0, 8.0)).show(ui, |ui| {
@@ -457,7 +460,7 @@ impl eframe::App for App {
                         egui::ComboBox::from_id_salt("ai-backend").selected_text(selected).show_ui(ui, |ui| for (index, backend) in self.ai_backends.iter().enumerate() {
                             ui.selectable_value(&mut self.ai_selected, index, &backend.name);
                         });
-                        ui.label(RichText::new("Enter to write · Shift+Enter for a new line").size(TYPE_CAPTION).color(pl.quiet));
+                        ui.label(RichText::new("Enter to write · Shift+Enter for a new line").size(TYPE_SMALL).color(pl.quiet));
                         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                             let ready = !busy && !self.ai_prompt.trim().is_empty();
                             if ui.add_enabled(ready, egui::Button::new(if busy { "Writing…" } else { "Write command" })).clicked() { self.ask_ai(); }
@@ -469,7 +472,7 @@ impl eframe::App for App {
                     if self.focus_cmd && self.screenshot.is_none() { response.request_focus(); self.focus_cmd = false; }
                     let run_key = response.has_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter) && !i.modifiers.shift);
                     ui.horizontal(|ui| {
-                        ui.label(RichText::new("Enter to run · Shift+Enter for a new line").size(TYPE_CAPTION).color(pl.quiet));
+                        ui.label(RichText::new("Enter to run · Shift+Enter for a new line").size(TYPE_SMALL).color(pl.quiet));
                         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                             if ui.add_enabled(!self.input.trim().is_empty(), egui::Button::new("Run")).clicked() {
                                 let command = std::mem::take(&mut self.input);
@@ -810,8 +813,9 @@ fn apply_theme(ctx: &egui::Context) {
             (TextStyle::Monospace, FontId::new(TYPE_CODE, Monospace)),
         ].into();
         st.spacing.item_spacing = egui::vec2(8.0, 8.0);
-        st.spacing.button_padding = egui::vec2(10.0, 2.0);
-        st.spacing.interact_size.y = TITLE_CONTROL_HEIGHT;
+        st.spacing.button_padding = egui::vec2(12.0, 5.0);
+        st.spacing.interact_size.y = CONTROL_HEIGHT;
+        st.spacing.combo_width = 120.0;
         st.spacing.menu_margin = egui::Margin::same(6.0);
         st.interaction.selectable_labels = false;
         st.animation_time = 0.1;
@@ -869,11 +873,11 @@ fn icon_button(ui: &mut egui::Ui, g: Glyph, tip: &str, on: bool, pl: Pal) -> egu
 fn theme_toggle(ui: &mut egui::Ui, v: &mut u8, pl: Pal) -> bool {
     let mut ch = false;
     egui::Frame::none().fill(pl.chrome).stroke(egui::Stroke::new(1.0, pl.line)).rounding(8.0).inner_margin(egui::Margin::same(1.0)).show(ui, |ui| {
-        ui.allocate_ui_with_layout(egui::vec2(TITLE_CONTROL_HEIGHT * 3.0, TITLE_CONTROL_HEIGHT - 2.0), egui::Layout::left_to_right(egui::Align::Center), |ui| {
+        ui.allocate_ui_with_layout(egui::vec2(TITLE_CONTROL_HEIGHT * 3.0, TITLE_CONTROL_HEIGHT), egui::Layout::left_to_right(egui::Align::Center), |ui| {
             ui.spacing_mut().item_spacing.x = 0.0;
             for (k, g, t) in [(0u8, Glyph::Auto, "Theme: follow the system"), (1, Glyph::Sun, "Theme: light"), (2, Glyph::Moon, "Theme: dark")] {
                 let on = *v == k;
-                let (r, resp) = ui.allocate_exact_size(egui::vec2(TITLE_CONTROL_HEIGHT, TITLE_CONTROL_HEIGHT - 2.0), egui::Sense::click());
+                let (r, resp) = ui.allocate_exact_size(egui::vec2(TITLE_CONTROL_HEIGHT, TITLE_CONTROL_HEIGHT), egui::Sense::click());
                 let bg = if on { pl.card } else if resp.hovered() { pl.hover } else { pl.chrome };
                 if on { ui.painter().rect(r, 7.0, bg, egui::Stroke::new(1.0, pl.line)); } else if resp.hovered() { ui.painter().rect_filled(r, 7.0, bg); }
                 glyph(ui.painter(), r.center(), g, if on { pl.cmd } else { pl.quiet }, bg, 0.75);
@@ -904,19 +908,19 @@ fn dialog_frame(ui: &mut egui::Ui, pl: Pal, size: egui::Vec2, title: &str, body:
     const STRIP: f32 = 30.0;
     const FOOTER: f32 = 52.0;
     let mut close = false;
-    egui::Frame::none().fill(pl.card).stroke(egui::Stroke::new(1.0, pl.line)).rounding(10.0).shadow(ui.style().visuals.window_shadow).show(ui, |ui| {
+    egui::Frame::none().fill(pl.card).stroke(egui::Stroke::new(1.0, pl.line)).rounding(8.0).shadow(ui.style().visuals.window_shadow).show(ui, |ui| {
         ui.set_min_size(size);
         ui.set_max_size(size);
         ui.vertical(|ui| {
         ui.spacing_mut().item_spacing = egui::vec2(0.0, 0.0);
         let (strip, _) = ui.allocate_exact_size(egui::vec2(size.x, STRIP), egui::Sense::hover());
-        ui.painter().rect_filled(strip, egui::Rounding { nw: 10.0, ne: 10.0, sw: 0.0, se: 0.0 }, pl.chrome);
+        ui.painter().rect_filled(strip, egui::Rounding { nw: 8.0, ne: 8.0, sw: 0.0, se: 0.0 }, pl.chrome);
         ui.painter().text(strip.center(), egui::Align2::CENTER_CENTER, title, bold(TYPE_BODY), pl.txt);
         ui.painter().hline(strip.x_range(), strip.bottom(), egui::Stroke::new(1.0, pl.separator));
         body(ui, size.y - STRIP - FOOTER);
         ui.allocate_ui_with_layout(egui::vec2(size.x, FOOTER), egui::Layout::right_to_left(egui::Align::Center), |ui| {
             ui.add_space(16.0);
-            let b = egui::Button::new(RichText::new("Close").color(Color32::WHITE)).fill(pl.accent).min_size(egui::vec2(84.0, 26.0));
+            let b = egui::Button::new(RichText::new("Close").font(bold(TYPE_BODY)).color(Color32::WHITE)).fill(BRAND).stroke(egui::Stroke::NONE).min_size(egui::vec2(84.0, CONTROL_HEIGHT));
             if ui.add(b).clicked() { close = true; }
         });
         });
@@ -926,10 +930,11 @@ fn dialog_frame(ui: &mut egui::Ui, pl: Pal, size: egui::Vec2, title: &str, body:
 
 /// Sidebar row: icon and label; the selected row is filled.
 fn nav_row(ui: &mut egui::Ui, pl: Pal, icon: &str, label: &str, selected: bool) -> bool {
-    let (r, resp) = ui.allocate_exact_size(egui::vec2(ui.available_width(), 26.0), egui::Sense::click());
-    if selected || resp.hovered() { ui.painter().rect_filled(r, 6.0, if selected { pl.separator } else { pl.hover }); }
-    ui.painter().text(r.left_center() + egui::vec2(12.0, 0.0), egui::Align2::CENTER_CENTER, icon, FontId::proportional(TYPE_BODY), pl.quiet);
-    ui.painter().text(r.left_center() + egui::vec2(28.0, 0.0), egui::Align2::LEFT_CENTER, label, if selected { bold(TYPE_BODY) } else { FontId::proportional(TYPE_BODY) }, pl.txt);
+    let (r, resp) = ui.allocate_exact_size(egui::vec2(ui.available_width(), 28.0), egui::Sense::click());
+    if selected || resp.hovered() { ui.painter().rect_filled(r, 7.0, if selected { pl.separator } else { pl.hover }); }
+    let ink = if selected { pl.txt } else { pl.quiet };
+    ui.painter().text(r.left_center() + egui::vec2(17.0, 0.0), egui::Align2::CENTER_CENTER, icon, FontId::proportional(TYPE_BODY), ink);
+    ui.painter().text(r.left_center() + egui::vec2(34.0, 0.0), egui::Align2::LEFT_CENTER, label, if selected { bold(TYPE_BODY) } else { FontId::proportional(TYPE_BODY) }, ink);
     resp.on_hover_cursor(egui::CursorIcon::PointingHand).clicked()
 }
 
@@ -939,11 +944,11 @@ fn page_title(ui: &mut egui::Ui, pl: Pal, title: &str) {
 
 /// A titled group card: small quiet heading inside, then rows.
 fn group(ui: &mut egui::Ui, pl: Pal, title: &str, content: impl FnOnce(&mut egui::Ui)) {
-    egui::Frame::none().fill(pl.res_bg).stroke(egui::Stroke::new(1.0, pl.line)).rounding(10.0).inner_margin(egui::Margin::symmetric(14.0, 10.0)).show(ui, |ui| {
+    egui::Frame::none().fill(pl.card).stroke(egui::Stroke::new(1.0, pl.line)).rounding(12.0).inner_margin(egui::Margin::symmetric(14.0, 12.0)).show(ui, |ui| {
         ui.vertical(|ui| {
             ui.set_width(ui.available_width());
             ui.spacing_mut().item_spacing.y = 4.0;
-            ui.label(RichText::new(title).font(bold(TYPE_SMALL)).color(pl.quiet));
+            ui.label(RichText::new(title).font(bold(TYPE_BODY)).color(pl.quiet));
             content(ui);
         });
     });
@@ -951,7 +956,7 @@ fn group(ui: &mut egui::Ui, pl: Pal, title: &str, content: impl FnOnce(&mut egui
 
 /// One settings row: label left, controls right, fixed row height.
 fn row(ui: &mut egui::Ui, pl: Pal, label: &str, controls: impl FnOnce(&mut egui::Ui)) {
-    ui.allocate_ui_with_layout(egui::vec2(ui.available_width(), 32.0), egui::Layout::left_to_right(egui::Align::Center), |ui| {
+    ui.allocate_ui_with_layout(egui::vec2(ui.available_width(), CONTROL_HEIGHT + 4.0), egui::Layout::left_to_right(egui::Align::Center), |ui| {
         ui.label(RichText::new(label).size(TYPE_BODY).color(pl.txt));
         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), controls);
     });
@@ -997,6 +1002,9 @@ fn studio(dark: bool) -> egui::Visuals {
     }
     v
 }
+
+/// The blue that fills the one main button (white text on it), same in light and dark.
+const BRAND: Color32 = Color32::from_rgb(0x16, 0x59, 0xC4);
 
 fn bold(size: f32) -> FontId { FontId::new(size, egui::FontFamily::Name("bold".into())) }
 
