@@ -3,6 +3,7 @@ mod commands;
 mod data;
 mod download;
 mod expr;
+mod look;
 mod rbridge;
 mod runtime;
 mod setup_ui;
