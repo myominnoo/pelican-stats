@@ -101,7 +101,6 @@ impl App {
             ai_backends, ai_selected: 0, ai_prompt: String::new(), ai_language: 0, ai_mode: false,
             ai_status, ai_result: None, show_ai: false, last_graph: None, settings_shown: false, setup: setup_ui::Setup::new(),
         };
-        if !a.setup.ready() { a.settings_section = 2; a.show_settings = true; }
         for l in [
             "  ___  ____  _     ___ ___   _   _  _",
             " | _ \\| ___|| |   |_ _/ __| /_\\ | \\| |   Pelican Stats 1.0",
