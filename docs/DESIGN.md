@@ -40,15 +40,14 @@ Two themes: Studio Light and Studio Dark. Auto follows the system. The title bar
 - Both are embedded from `assets/fonts/` with their OFL licences.
 
 ## 4. Font sizes
+Use only these three sizes. Do not add other sizes.
 | Use | Size (pt) |
 |---|---|
-| All interface text (labels, buttons, menus, panes) | 11 |
-| Title bar labels and app name | 13 |
+| All interface text: labels, buttons, menus, panes, dialog body, card and section titles (bold) | 11 |
+| Title bar labels, app name, dialog titles (bold), dialog close × | 13 |
 | Results, commands, code | 12.5 |
-| Settings: dialog title | 26 |
-| Settings: section title | 18 |
-| Settings: card title | 16 |
-| Settings: group title | 13 |
+
+Dialogs (Settings, Set up R) use the same chrome: dimmed window, centred card, header with title and ×, separator, body, footer. A confirmation replaces the footer row; it never shares the row with other buttons.
 
 ## 5. Layout
 ```

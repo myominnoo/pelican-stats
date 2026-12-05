@@ -102,12 +102,12 @@ impl Setup {
         egui::Area::new(egui::Id::new("setup-dialog")).order(egui::Order::Foreground).anchor(egui::Align2::CENTER_CENTER, egui::Vec2::ZERO).show(ctx, |ui| {
             egui::Frame::none().fill(pl.card).stroke(egui::Stroke::new(1.0, pl.line)).rounding(8.0).shadow(ctx.style().visuals.window_shadow).show(ui, |ui| {
                 ui.set_width(width);
-                ui.allocate_ui_with_layout(egui::vec2(width, 56.0), egui::Layout::left_to_right(egui::Align::Center), |ui| {
+                ui.allocate_ui_with_layout(egui::vec2(width, 44.0), egui::Layout::left_to_right(egui::Align::Center), |ui| {
                     ui.add_space(24.0);
-                    ui.label(RichText::new("Set up R").font(crate::bold(18.0)).color(pl.txt));
+                    ui.label(RichText::new("Set up R").font(crate::bold(crate::TITLE_TYPE)).color(pl.txt));
                     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                         ui.add_space(16.0);
-                        if ui.add_enabled(!busy, egui::Button::new(RichText::new("×").size(22.0).color(pl.quiet)).frame(false).min_size(egui::vec2(30.0, 30.0))).on_hover_text("Close").clicked() { close = true; }
+                        if ui.add_enabled(!busy, egui::Button::new(RichText::new("×").size(crate::TITLE_TYPE).color(pl.quiet)).frame(false).min_size(egui::vec2(crate::TITLE_CONTROL_HEIGHT, crate::TITLE_CONTROL_HEIGHT))).on_hover_text("Close").clicked() { close = true; }
                     });
                 });
                 ui.separator();
@@ -121,7 +121,7 @@ impl Setup {
                             ui.painter().circle_filled(r.center(), 4.0, if ok { pl.success } else { pl.quiet });
                             ui.label(RichText::new(text).font(crate::bold(crate::TYPE_BODY)).color(pl.txt));
                         });
-                        ui.label(RichText::new(self.home().display().to_string()).monospace().size(crate::TYPE_CAPTION).color(pl.quiet));
+                        ui.label(RichText::new(self.home().display().to_string()).size(crate::TYPE_BODY).color(pl.quiet));
                     });
                     match &step {
                         Step::Working(msg, f) => { ui.add_space(12.0); ui.add(egui::ProgressBar::new(*f).text(msg.as_str()).fill(pl.accent).animate(true)); }
@@ -131,14 +131,19 @@ impl Setup {
                 });
                 ui.separator();
                 egui::Frame::none().inner_margin(egui::Margin::symmetric(24.0, 12.0)).show(ui, |ui| {
+                    if self.confirm_reset {
+                        ui.horizontal(|ui| {
+                            ui.label(RichText::new("Delete the private R, its packages and downloads?").color(pl.err));
+                            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                                if ui.add(egui::Button::new(RichText::new("Delete").color(egui::Color32::WHITE)).fill(pl.err)).clicked() { self.reset(); self.confirm_reset = false; }
+                                if ui.button("Cancel").clicked() { self.confirm_reset = false; }
+                            });
+                        });
+                        return;
+                    }
                     ui.horizontal(|ui| {
                         if ui.add_enabled(!busy, egui::Button::new(if ok { "Close" } else { "Later" })).clicked() { close = true; }
-                        let exists = self.root.exists();
-                        if self.confirm_reset {
-                            ui.label(RichText::new("Delete R and its packages?").color(pl.err));
-                            if ui.add(egui::Button::new(RichText::new("Delete").color(egui::Color32::WHITE)).fill(pl.err)).clicked() { self.reset(); self.confirm_reset = false; }
-                            if ui.button("Cancel").clicked() { self.confirm_reset = false; }
-                        } else if ui.add_enabled(!busy && exists, egui::Button::new("Reset…"))
+                        if ui.add_enabled(!busy && self.root.exists(), egui::Button::new("Reset…"))
                             .on_hover_text(format!("Delete the private R, its packages and downloads, then set up again:\n{}", self.root.display())).clicked() {
                             self.confirm_reset = true;
                         }
