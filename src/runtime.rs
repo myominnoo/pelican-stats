@@ -142,6 +142,19 @@ fn find_r_resources(dir: &Path, depth: u32) -> Option<PathBuf> {
     kids.iter().find_map(|k| find_r_resources(k, depth + 1))
 }
 
+/// Offline install: the user picks an R installer file. It must match this computer's pinned
+/// checksum before anything is unpacked (task A6).
+pub fn install_from_file(file: &Path, root: &Path, pin: &RPin) -> Result<PathBuf, String> {
+    install_from_file_with(file, root, pin, install_pkg)
+}
+
+fn install_from_file_with(file: &Path, root: &Path, pin: &RPin, install: impl Fn(&Path, &Path, &str) -> Result<PathBuf, String>) -> Result<PathBuf, String> {
+    let d = pin.for_this_platform().ok_or_else(|| format!("no R pinned for {}", platform_key()))?;
+    if !file.is_file() { return Err(format!("file not found: {}", file.display())); }
+    verify_checksum(file, d).map_err(|e| format!("this file is not the pinned R {}: {e}", pin.r_version))?;
+    install(file, root, &pin.r_version)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -207,6 +220,28 @@ mod tests {
         assert_eq!(home, r_home(&root, &pin.r_version));
         assert_eq!(super::detect(&root, &pin), RStatus::Found(pin.r_version.clone()));
         assert!(install_expanded(&tmp.join("nothing"), &root, "1.0.0").is_err());
+        let _ = std::fs::remove_dir_all(&tmp);
+    }
+
+    #[test]
+    fn offline_file() {
+        let tmp = std::env::temp_dir().join(format!("pelican-off-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&tmp);
+        std::fs::create_dir_all(&tmp).unwrap();
+        let file = tmp.join("R.pkg");
+        std::fs::write(&file, "abc").unwrap();
+        let good = "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad";
+        let pin_with = |sum: &str| {
+            let mut p = RPin::shipped().unwrap();
+            p.platforms.insert(platform_key(), Download { url: "https://x".into(), sha256: sum.into() });
+            p
+        };
+        let fake = |_: &Path, root: &Path, v: &str| Ok(r_home(root, v));
+        let root = tmp.join("runtimes");
+        assert!(install_from_file_with(&file, &root, &pin_with(good), fake).is_ok());
+        assert!(install_from_file_with(&file, &root, &pin_with(&"0".repeat(64)), fake).unwrap_err().contains("not the pinned"));
+        assert!(install_from_file_with(&file, &root, &pin_with("TBD"), fake).unwrap_err().contains("TBD"));
+        assert!(install_from_file_with(&tmp.join("missing.pkg"), &root, &pin_with(good), fake).unwrap_err().contains("not found"));
         let _ = std::fs::remove_dir_all(&tmp);
     }
 }

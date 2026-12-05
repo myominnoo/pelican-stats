@@ -1,7 +1,7 @@
 # Pelican Stats — Implementation tasks (tracker)
 
 Source: `docs/PLAN.md` (sections 6 and 7 are the decisions). Design: `docs/DESIGN.md`.
-Status: A1–A5 done (2026-12-05). Next: A6, after the owner says "proceed".
+Status: A1–A6 done (2026-12-05). Next: A7, after the owner says "proceed".
 
 ## Rules
 1. Do one task at a time. Do the tasks in the given order.
@@ -24,7 +24,7 @@ A1 note: SHA-256 values are "TBD". Fill them from the real release files before 
 | A3 | [x] | F | Calculate the SHA-256 of a file. Compare it with the pinned value. | `src/runtime.rs`, `Cargo.toml` | `cargo test runtime::tests::checksum` |
 | A4 | [x] | F | Download a file with progress. Continue after an interruption. Check the SHA-256 at the end. | `src/download.rs`, `src/main.rs`, `Cargo.toml` | `cargo test download::tests::file_url` |
 | A5 | [x] | F | Install R into `<app data>/runtimes/R-<version>/`. Do macOS first. | `src/runtime.rs` | `cargo test runtime::tests::install_fixture` |
-| A6 | [ ] | F | Install R from a local file that the user selects (no internet). Use the same checksum step. | `src/runtime.rs` | `cargo test runtime::offline_file` |
+| A6 | [x] | F | Install R from a local file that the user selects (no internet). Use the same checksum step. | `src/runtime.rs` | `cargo test runtime::tests::offline_file` |
 | A7 | [ ] | F | Add the installer option: ship R in the installer. Use the download (A4) only when the shipped copy is missing. | `packaging/macos.sh`, `src/runtime.rs` | `cargo test runtime::prefers_shipped` |
 | A8 | [ ] | F | Start the private R with `--vanilla`, a private library and no user profile. Print the R version. | `src/rbridge.rs`, `src/main.rs` | `cargo test rbridge::hello` (needs R) |
 | A9 | [ ] | F | Show a first-start screen: R status, "Install", "Install from file", progress bar. | `src/setup_ui.rs`, `src/main.rs` | `cargo run -- --screenshot shots/setup.png` |
@@ -104,4 +104,4 @@ Rule for E3 onward: when a result cannot be the same by design (random numbers, 
 Plan only. Do not divide into tasks until the owner asks.
 
 ## Next action
-Do task A6 only. Then stop and wait for "proceed".
+Do task A7 only. Then stop and wait for "proceed".
