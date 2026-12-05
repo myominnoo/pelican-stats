@@ -15,11 +15,12 @@ pub struct Setup {
     status: Option<runtime::RStatus>,
     step: Arc<Mutex<Step>>,
     open: bool,
+    confirm_reset: bool,
 }
 
 impl Setup {
     pub fn new() -> Self {
-        let mut s = Setup { root: runtime::default_root(), pin: runtime::RPin::shipped(), status: None, step: Arc::new(Mutex::new(Step::Idle)), open: false };
+        let mut s = Setup { root: runtime::default_root(), pin: runtime::RPin::shipped(), status: None, step: Arc::new(Mutex::new(Step::Idle)), open: false, confirm_reset: false };
         s.refresh();
         s.open = !s.ready();
         s
@@ -30,6 +31,17 @@ impl Setup {
     fn version(&self) -> String { self.pin.as_ref().map(|p| p.r_version.clone()).unwrap_or_else(|_| "?".into()) }
     fn home(&self) -> PathBuf { runtime::r_home(&self.root, &self.version()) }
     pub fn open(&mut self) { self.open = true; }
+
+    /// Delete the whole private runtime folder (R, its packages, downloads) so setup starts again.
+    fn reset(&mut self) {
+        let result = match std::fs::remove_dir_all(&self.root) {
+            Ok(()) => Step::Idle,
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => Step::Idle,
+            Err(e) => Step::Failed(format!("could not delete {}: {e}", self.root.display())),
+        };
+        *self.step.lock().unwrap() = result;
+        self.refresh();
+    }
 
     /// Status-bar text, its tooltip, and whether R is ready.
     pub fn status_line(&self) -> (String, String, bool) {
@@ -121,6 +133,15 @@ impl Setup {
                 egui::Frame::none().inner_margin(egui::Margin::symmetric(24.0, 12.0)).show(ui, |ui| {
                     ui.horizontal(|ui| {
                         if ui.add_enabled(!busy, egui::Button::new(if ok { "Close" } else { "Later" })).clicked() { close = true; }
+                        let exists = self.root.exists();
+                        if self.confirm_reset {
+                            ui.label(RichText::new("Delete R and its packages?").color(pl.err));
+                            if ui.add(egui::Button::new(RichText::new("Delete").color(egui::Color32::WHITE)).fill(pl.err)).clicked() { self.reset(); self.confirm_reset = false; }
+                            if ui.button("Cancel").clicked() { self.confirm_reset = false; }
+                        } else if ui.add_enabled(!busy && exists, egui::Button::new("Reset…"))
+                            .on_hover_text(format!("Delete the private R, its packages and downloads, then set up again:\n{}", self.root.display())).clicked() {
+                            self.confirm_reset = true;
+                        }
                         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                             ui.add_enabled_ui(!busy && !ok, |ui| {
                                 let label = if matches!(step, Step::Failed(_)) { "Try again" } else { "Install R" };
