@@ -88,6 +88,28 @@ pub fn restore(home: &std::path::Path, library: &std::path::Path, lock: &Lock) -
     Err(format!("package install failed: {} {}", problems.join("; "), String::from_utf8_lossy(&out.stderr).lines().last().unwrap_or("")))
 }
 
+/// What is wrong with one locked package in the private library.
+#[derive(Debug, Clone, PartialEq)]
+pub enum Problem {
+    Missing(String),
+    /// name, wanted version, installed version
+    Wrong(String, String, String),
+}
+
+/// Compare the private library with the lock without starting R: each installed package's
+/// `DESCRIPTION` file says its version. Empty when everything matches (task B3).
+pub fn check(library: &std::path::Path, lock: &Lock) -> Vec<Problem> {
+    lock.packages.values().filter_map(|p| {
+        let desc = std::fs::read_to_string(library.join(&p.name).join("DESCRIPTION")).ok();
+        let have = desc.as_deref().and_then(|d| d.lines().find_map(|l| l.strip_prefix("Version:")).map(|v| v.trim().to_string()));
+        match have {
+            None => Some(Problem::Missing(p.name.clone())),
+            Some(v) if v != p.version => Some(Problem::Wrong(p.name.clone(), p.version.clone(), v)),
+            _ => None,
+        }
+    }).collect()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -122,6 +144,26 @@ mod tests {
         let t = std::time::Instant::now();
         super::restore(&home, &lib, &lock).expect("second run");
         println!("second run (nothing to do): {:?}", t.elapsed());
+        let _ = std::fs::remove_dir_all(&lib);
+    }
+
+    #[test]
+    fn check() {
+        let lock = Lock::shipped().unwrap();
+        let lib = std::env::temp_dir().join(format!("pelican-check-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&lib);
+        let put = |n: &str, v: &str| {
+            std::fs::create_dir_all(lib.join(n)).unwrap();
+            std::fs::write(lib.join(n).join("DESCRIPTION"), format!("Package: {n}\nVersion: {v}\n")).unwrap();
+        };
+        assert_eq!(super::check(&lib, &lock).len(), lock.packages.len(), "empty library: all missing");
+        for p in lock.packages.values() { put(&p.name, &p.version); }
+        assert!(super::check(&lib, &lock).is_empty(), "all match");
+        put("haven", "2.4.0");
+        std::fs::remove_dir_all(lib.join("vctrs")).unwrap();
+        let mut got = super::check(&lib, &lock);
+        got.sort_by_key(|p| format!("{p:?}"));
+        assert_eq!(got, vec![Problem::Missing("vctrs".into()), Problem::Wrong("haven".into(), "2.5.5".into(), "2.4.0".into())]);
         let _ = std::fs::remove_dir_all(&lib);
     }
 }

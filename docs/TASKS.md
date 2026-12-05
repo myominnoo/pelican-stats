@@ -1,7 +1,7 @@
 # Pelican Stats — Implementation tasks (tracker)
 
 Source: `docs/PLAN.md` (sections 6 and 7 are the decisions). Design: `docs/DESIGN.md`.
-Status: A1–A9, Phase A, S done; B1–B2 done (2026-12-05). Next: B3, after the owner says "proceed".
+Status: A1–A9, Phase A, S done; B1–B3 done (2026-12-05). Next: B4, after the owner says "proceed".
 
 ## Rules
 1. Do one task at a time. Do the tasks in the given order.
@@ -65,7 +65,7 @@ Rule (owner 2026-12-05): add R add-ons one at a time, only when a feature needs 
 |---|---|---|---|---|---|
 | B1 | [x] | F | Add `runtime/renv.lock` with `haven` only (plus its required dependencies) and one fixed package-snapshot URL. Read the lock in Rust. | `runtime/renv.lock`, `src/packages.rs`, `src/main.rs` | `cargo test packages::tests::parse_lock` |
 | B2 | [x] | F | Install the locked packages into the private library. Use binary packages only (snapshot binaries, no renv needed). | `src/packages.rs`, `runtime/bootstrap.R` | `cargo test packages::tests::restore -- --ignored` (needs R, internet) |
-| B3 | [ ] | F | Compare the installed packages with the lock. Show missing and wrong versions. | `src/packages.rs`, `runtime/check.R` | `cargo test packages::check` (needs R) |
+| B3 | [x] | F | Compare the installed packages with the lock. Show missing and wrong versions. | `src/packages.rs` (reads each DESCRIPTION; no R start, no check.R) | `cargo test packages::tests::check` |
 | B4 | [ ] | F | Add the package step to the first-start screen, with progress and "Try again". | `src/setup_ui.rs` | `cargo run -- --screenshot shots/setup-pkgs.png` |
 | B5 | [ ] | F | Pin Quarto (version, URL, SHA-256). Install it with the same steps as R. | `runtime/quarto-version.json`, `src/runtime.rs` | `cargo test runtime::quarto_pin` |
 | B6 | [ ] | F | Save the R version and the lock in each project file. Show a warning when the project and the app runtime are different. | `src/project.rs`, `src/main.rs` | `cargo test project::records_runtime` |
@@ -134,4 +134,4 @@ Rule for E3 onward: when a result cannot be the same by design (random numbers, 
 Plan only. Do not divide into tasks until the owner asks.
 
 ## Next action
-Do task B3 only. Then stop and wait for "proceed".
+Do task B4 only. Then stop and wait for "proceed".
