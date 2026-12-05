@@ -1,8 +1,8 @@
 {
-  "r_version": "4.5.2",
+  "r_version": "4.6.1",
   "platforms": {
-    "macos-aarch64": { "url": "https://cran.r-project.org/bin/macosx/big-sur-arm64/base/R-4.5.2-arm64.pkg", "sha256": "TBD" },
-    "macos-x86_64": { "url": "https://cran.r-project.org/bin/macosx/big-sur-x86_64/base/R-4.5.2-x86_64.pkg", "sha256": "TBD" },
-    "windows-x86_64": { "url": "https://cran.r-project.org/bin/windows/base/old/4.5.2/R-4.5.2-win.exe", "sha256": "TBD" }
+    "macos-aarch64": { "url": "https://cran.r-project.org/bin/macosx/sonoma-arm64/base/R-4.6.1-arm64.pkg", "sha256": "67f6eea4ced4ce48f0a0d4fa3a1cac43d1859a05a88993ee3dff7c52e7edbc4b" },
+    "macos-x86_64": { "url": "https://cran.r-project.org/bin/macosx/big-sur-x86_64/base/R-4.6.1-x86_64.pkg", "sha256": "612bb00cb4c627721d6d80b0f5224227c0fcdefb4a5b6c917511480361c16571" },
+    "windows-x86_64": { "url": "https://cran.r-project.org/bin/windows/base/old/4.6.1/R-4.6.1-win.exe", "sha256": "c5424c40cd70ef85765a55d2ff96bb602b5f30ed536938ff004f14db5db3c2df" }
   }
 }

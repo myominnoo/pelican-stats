@@ -196,7 +196,8 @@ mod tests {
     #[test]
     fn loads_pin() {
         let pin = RPin::shipped().expect("shipped pin parses");
-        assert_eq!(pin.r_version, "4.5.2");
+        assert_eq!(pin.r_version, "4.6.1");
+        assert!(pin.platforms.values().all(|d| d.is_pinned()), "every platform has a real SHA-256");
         assert!(pin.platforms.contains_key("macos-aarch64"));
         assert!(pin.platforms.values().all(|d| d.url.starts_with("https://")));
         assert!(RPin::parse("{}").is_err());

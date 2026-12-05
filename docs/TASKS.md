@@ -13,7 +13,7 @@ Status: A1–A8 done (2026-12-05). Next: A9, after the owner says "proceed".
 
 Status: [ ] to do · [~] in progress · [x] done. Type: F = feature, R = refactor.
 Test names: unit tests sit in a `tests` module, so the full name is `<module>::tests::<test>` (example: `runtime::tests::detect`).
-A1 note: SHA-256 values are "TBD". Fill them from the real release files before A5.
+Pin: R 4.6.1 (owner decision 2026-12-05). SHA-256 values computed from the CRAN files on 2026-12-05.
 "(needs R)" = the test runs only on a computer with the private R installed (`-- --ignored`).
 
 ## Phase A — Private R runtime

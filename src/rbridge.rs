@@ -25,7 +25,7 @@ pub fn rscript(home: &Path, library: &Path) -> Command {
     c
 }
 
-/// Run R once and return `R.version.string` (e.g. "R version 4.5.2 (2025-10-31)").
+/// Run R once and return `R.version.string` (e.g. "R version 4.6.1 (2026-06-24)").
 pub fn version(home: &Path, library: &Path) -> Result<String, String> {
     std::fs::create_dir_all(library).map_err(|e| e.to_string())?;
     let out = rscript(home, library).args(["-e", "cat(R.version.string)"]).output().map_err(|e| format!("cannot start R: {e}"))?;
