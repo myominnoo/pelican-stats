@@ -75,34 +75,66 @@ impl Setup {
         let step = self.step.lock().unwrap().clone();
         if step == Step::Done { self.refresh(); *self.step.lock().unwrap() = Step::Idle; }
         if !self.open { return; }
+        let pl = crate::pal(ctx);
         let busy = matches!(step, Step::Working(..));
-        let mut keep = true;
-        egui::Window::new("Set up R").collapsible(false).resizable(false).anchor(egui::Align2::CENTER_CENTER, [0.0, 0.0]).fixed_size([420.0, 0.0]).show(ctx, |ui| {
-            ui.label("Pelican Stats does its statistics with its own private copy of R. Your own R, if any, is not used.");
-            ui.add_space(8.0);
-            let (text, _, ok) = self.status_line();
-            ui.label(RichText::new(format!("Status: {text}")).strong().color(if ok { egui::Color32::from_rgb(0x12, 0x75, 0x36) } else { ui.visuals().text_color() }));
-            ui.label(RichText::new(self.home().display().to_string()).small().weak());
-            ui.add_space(8.0);
-            match &step {
-                Step::Working(msg, f) => { ui.add(egui::ProgressBar::new(*f).text(msg.as_str()).animate(true)); }
-                Step::Failed(e) => { ui.colored_label(ui.visuals().error_fg_color, format!("Could not install R: {e}")); }
-                _ => {}
-            }
-            ui.add_space(8.0);
-            ui.horizontal(|ui| {
-                ui.add_enabled_ui(!busy && !ok, |ui| {
-                    let label = if matches!(step, Step::Failed(_)) { "Try again" } else { "Install R" };
-                    if ui.button(label).on_hover_text("Use the copy in the app, or download the pinned R and check it").clicked() { self.start(ctx, None); }
-                    if ui.button("Install from file…").on_hover_text("For computers without internet").clicked() {
-                        if let Some(f) = rfd::FileDialog::new().add_filter("R installer", &["pkg", "exe"]).pick_file() { self.start(ctx, Some(f)); }
+        let (text, _, ok) = self.status_line();
+        let mut close = false;
+        let width = ctx.screen_rect().width().min(560.0) - 48.0;
+
+        // Same chrome as the Settings dialog: dimmed window, centred card, header with ×.
+        egui::Area::new(egui::Id::new("setup-dim")).order(egui::Order::Foreground).fixed_pos(ctx.screen_rect().min).show(ctx, |ui| {
+            let (rect, resp) = ui.allocate_exact_size(ctx.screen_rect().size(), egui::Sense::click());
+            ui.painter().rect_filled(rect, 0.0, egui::Color32::from_black_alpha(135));
+            if resp.clicked() && !busy { close = true; }
+        });
+        egui::Area::new(egui::Id::new("setup-dialog")).order(egui::Order::Foreground).anchor(egui::Align2::CENTER_CENTER, egui::Vec2::ZERO).show(ctx, |ui| {
+            egui::Frame::none().fill(pl.card).stroke(egui::Stroke::new(1.0, pl.line)).rounding(8.0).shadow(ctx.style().visuals.window_shadow).show(ui, |ui| {
+                ui.set_width(width);
+                ui.allocate_ui_with_layout(egui::vec2(width, 56.0), egui::Layout::left_to_right(egui::Align::Center), |ui| {
+                    ui.add_space(24.0);
+                    ui.label(RichText::new("Set up R").font(crate::bold(18.0)).color(pl.txt));
+                    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                        ui.add_space(16.0);
+                        if ui.add_enabled(!busy, egui::Button::new(RichText::new("×").size(22.0).color(pl.quiet)).frame(false).min_size(egui::vec2(30.0, 30.0))).on_hover_text("Close").clicked() { close = true; }
+                    });
+                });
+                ui.separator();
+                egui::Frame::none().inner_margin(egui::Margin::symmetric(24.0, 16.0)).show(ui, |ui| {
+                    ui.label(RichText::new("Pelican Stats does its statistics with its own private copy of R. Your own R, if any, is not used.").color(pl.quiet));
+                    ui.add_space(12.0);
+                    egui::Frame::none().fill(pl.res_bg).stroke(egui::Stroke::new(1.0, pl.line)).rounding(8.0).inner_margin(12.0).show(ui, |ui| {
+                        ui.set_width(ui.available_width());
+                        ui.horizontal(|ui| {
+                            let (r, _) = ui.allocate_exact_size(egui::vec2(8.0, 8.0), egui::Sense::hover());
+                            ui.painter().circle_filled(r.center(), 4.0, if ok { pl.success } else { pl.quiet });
+                            ui.label(RichText::new(text).font(crate::bold(crate::TYPE_BODY)).color(pl.txt));
+                        });
+                        ui.label(RichText::new(self.home().display().to_string()).monospace().size(crate::TYPE_CAPTION).color(pl.quiet));
+                    });
+                    match &step {
+                        Step::Working(msg, f) => { ui.add_space(12.0); ui.add(egui::ProgressBar::new(*f).text(msg.as_str()).fill(pl.accent).animate(true)); }
+                        Step::Failed(e) => { ui.add_space(12.0); ui.label(RichText::new(format!("Could not install R: {e}")).color(pl.err)); }
+                        _ => {}
                     }
                 });
-                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                    if ui.add_enabled(!busy, egui::Button::new(if ok { "Close" } else { "Later" })).clicked() { keep = false; }
+                ui.separator();
+                egui::Frame::none().inner_margin(egui::Margin::symmetric(24.0, 12.0)).show(ui, |ui| {
+                    ui.horizontal(|ui| {
+                        if ui.add_enabled(!busy, egui::Button::new(if ok { "Close" } else { "Later" })).clicked() { close = true; }
+                        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                            ui.add_enabled_ui(!busy && !ok, |ui| {
+                                let label = if matches!(step, Step::Failed(_)) { "Try again" } else { "Install R" };
+                                let primary = egui::Button::new(RichText::new(label).color(egui::Color32::WHITE)).fill(pl.accent);
+                                if ui.add(primary).on_hover_text("Use the copy in the app, or download the pinned R and check it").clicked() { self.start(ctx, None); }
+                                if ui.button("Install from file…").on_hover_text("For computers without internet").clicked() {
+                                    if let Some(f) = rfd::FileDialog::new().add_filter("R installer", &["pkg", "exe"]).pick_file() { self.start(ctx, Some(f)); }
+                                }
+                            });
+                        });
+                    });
                 });
             });
         });
-        if !keep { self.open = false; }
+        if close { self.open = false; }
     }
 }
