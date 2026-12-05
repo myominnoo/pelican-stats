@@ -1,7 +1,7 @@
 # Pelican Stats — Implementation tasks (tracker)
 
 Source: `docs/PLAN.md` (sections 6 and 7 are the decisions). Design: `docs/DESIGN.md`.
-Status: A1–A9, S1–S5 done (2026-12-05). Next: S6, after the owner says "proceed".
+Status: A1–A9, S1–S5 done; S6 built, waiting for owner visual check (2026-12-05). Next: S7, after the owner says "proceed".
 
 ## Rules
 1. Do one task at a time. Do the tasks in the given order.
@@ -53,7 +53,7 @@ Tasks (one at a time; R = refactor, F = feature):
 | S3 | [x] | R | Use `look::theme()` and `look::glyph`; remove our duplicate palette, studio() and glyph code. | `src/main.rs` | `cargo run -- --screenshot shots/s3.png` |
 | S4 | [x] | F | Title bar like Pelican Down: logo mark, name (Card bold), menus, divider, quiet page title, `seg` for Ask AI / Command, `theme_toggle`, settings `icon_button`. | `src/main.rs` | screenshot vs picture-11 |
 | S5 | [x] | F | Toolbar with `look::tool` buttons and glyph icons. | `src/main.rs` | screenshot |
-| S6 | [ ] | F | Settings as a native window (`show_viewport_immediate`), no dim; full-height sidebar with `nav`; `card` groups; footer `primary` Close under the content. | `src/main.rs`, `src/settings.rs` | screenshot of the Settings window |
+| S6 | [~] | F | Settings as a native window (`show_viewport_immediate`), no dim; full-height sidebar with `nav`; `card` groups; footer `primary` Close under the content. | `src/main.rs`, `src/settings.rs` | screenshot of the Settings window |
 | S7 | [ ] | F | Settings controls: `switch`, `seg` (results text size: Small / Normal / Large), no slider. | `src/settings.rs` | screenshot |
 | S8 | [ ] | F | Composer card like Pelican Down (radius 12, inline Run, blue arrow). | `src/main.rs` | screenshot |
 | S9 | [ ] | F | Panes as cards on the `page` background (History, Results, Variables, Properties). | `src/main.rs` | screenshot |
@@ -133,4 +133,4 @@ Rule for E3 onward: when a result cannot be the same by design (random numbers, 
 Plan only. Do not divide into tasks until the owner asks.
 
 ## Next action
-Do task S6 only. Then stop and wait for "proceed".
+Owner checks the Settings window (S6), then do task S7. Then stop and wait for "proceed".
