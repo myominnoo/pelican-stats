@@ -22,6 +22,8 @@ cat > "$APP/Contents/Info.plist" <<PLIST
   <key>CFBundlePackageType</key><string>APPL</string>
 </dict></plist>
 PLIST
+cp packaging/NOTICES.md "$APP/Contents/Resources/NOTICES.md"
+cp assets/fonts/OFL-*.txt "$APP/Contents/Resources/"
 if [ -f "$PKG" ]; then
   cp "$PKG" "$APP/Contents/Resources/runtime/"
   echo "Shipped R installer: $PKG"
