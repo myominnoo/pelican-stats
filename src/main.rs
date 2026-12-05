@@ -15,6 +15,7 @@ mod platform {
         crate::logo_rgba().map(|(w, h, px)| (px, w, h)).unwrap_or((vec![0; 4], 1, 1))
     }
 }
+mod packages;
 mod rbridge;
 mod runtime;
 mod settings;
