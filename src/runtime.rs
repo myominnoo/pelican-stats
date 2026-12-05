@@ -8,7 +8,7 @@ use std::path::{Path, PathBuf};
 /// The pin shipped with the app.
 pub const PIN_JSON: &str = include_str!("../runtime/r-version.json");
 
-#[derive(Debug, Clone, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Deserialize)]
 pub struct Download {
     pub url: String,
     /// Hex SHA-256 of the file; "TBD" until the release file is pinned.
@@ -155,6 +155,29 @@ fn install_from_file_with(file: &Path, root: &Path, pin: &RPin, install: impl Fn
     install(file, root, &pin.r_version)
 }
 
+/// Where the R installer comes from: a copy shipped in the app, or the pinned download.
+#[derive(Debug, Clone, PartialEq)]
+pub enum Source {
+    Shipped(PathBuf),
+    Download(Download),
+}
+
+/// `Pelican Stats.app/Contents/Resources/runtime/` next to the running program (macOS bundle).
+pub fn shipped_dir() -> Option<PathBuf> {
+    let exe = std::env::current_exe().ok()?;
+    Some(exe.parent()?.parent()?.join("Resources").join("runtime"))
+}
+
+/// Use the shipped installer when it is there and its checksum passes; else the download (A4).
+pub fn choose_source(pin: &RPin, shipped: Option<&Path>) -> Result<Source, String> {
+    let d = pin.for_this_platform().ok_or_else(|| format!("no R pinned for {}", platform_key()))?;
+    let name = d.url.rsplit('/').next().unwrap_or_default();
+    if let Some(file) = shipped.map(|dir| dir.join(name)).filter(|f| f.is_file()) {
+        if verify_checksum(&file, d).is_ok() { return Ok(Source::Shipped(file)); }
+    }
+    Ok(Source::Download(d.clone()))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -242,6 +265,27 @@ mod tests {
         assert!(install_from_file_with(&file, &root, &pin_with(&"0".repeat(64)), fake).unwrap_err().contains("not the pinned"));
         assert!(install_from_file_with(&file, &root, &pin_with("TBD"), fake).unwrap_err().contains("TBD"));
         assert!(install_from_file_with(&tmp.join("missing.pkg"), &root, &pin_with(good), fake).unwrap_err().contains("not found"));
+        let _ = std::fs::remove_dir_all(&tmp);
+    }
+
+    #[test]
+    fn prefers_shipped() {
+        let tmp = std::env::temp_dir().join(format!("pelican-ship-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&tmp);
+        std::fs::create_dir_all(&tmp).unwrap();
+        let good = "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad";
+        let d = Download { url: "https://cran.example/R-test.pkg".into(), sha256: good.into() };
+        let mut pin = RPin::shipped().unwrap();
+        pin.platforms.insert(platform_key(), d.clone());
+        // Nothing shipped: download.
+        assert_eq!(choose_source(&pin, Some(&tmp)).unwrap(), Source::Download(d.clone()));
+        assert_eq!(choose_source(&pin, None).unwrap(), Source::Download(d.clone()));
+        // Shipped but damaged: download.
+        std::fs::write(tmp.join("R-test.pkg"), "xyz").unwrap();
+        assert_eq!(choose_source(&pin, Some(&tmp)).unwrap(), Source::Download(d.clone()));
+        // Shipped and correct: use it.
+        std::fs::write(tmp.join("R-test.pkg"), "abc").unwrap();
+        assert_eq!(choose_source(&pin, Some(&tmp)).unwrap(), Source::Shipped(tmp.join("R-test.pkg")));
         let _ = std::fs::remove_dir_all(&tmp);
     }
 }
