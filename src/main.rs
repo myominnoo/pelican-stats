@@ -3,6 +3,7 @@ mod commands;
 mod data;
 mod download;
 mod expr;
+mod rbridge;
 mod runtime;
 
 use commands::{Graph, Interp, Kind};

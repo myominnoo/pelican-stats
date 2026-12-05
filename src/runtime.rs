@@ -127,8 +127,19 @@ pub fn install_expanded(unpacked: &Path, root: &Path, version: &str) -> Result<P
     std::fs::create_dir_all(root).map_err(|e| e.to_string())?;
     let _ = std::fs::remove_dir_all(&home);
     std::fs::rename(&res, &home).map_err(|e| format!("move R into {}: {e}", home.display()))?;
+    relocate(&home)?;
     std::fs::write(home.join("VERSION"), version).map_err(|e| e.to_string())?;
     Ok(home)
+}
+
+/// CRAN's `bin/R` script names the folder R was built for. Point it at the private home.
+fn relocate(home: &Path) -> Result<(), String> {
+    let script = home.join("bin").join("R");
+    let Ok(text) = std::fs::read_to_string(&script) else { return Ok(()) };
+    let fixed: String = text.lines().map(|l| {
+        if l.trim_start().starts_with("R_HOME_DIR=") { format!("{}R_HOME_DIR=\"{}\"", &l[..l.len() - l.trim_start().len()], home.display()) } else { l.to_string() }
+    }).collect::<Vec<_>>().join("\n") + "\n";
+    std::fs::write(&script, fixed).map_err(|e| format!("relocate R: {e}"))
 }
 
 fn find_r_resources(dir: &Path, depth: u32) -> Option<PathBuf> {
@@ -237,10 +248,13 @@ mod tests {
         let res = tmp.join("unpacked/R-fw.pkg/Payload/R.framework/Versions/4.5-arm64/Resources");
         std::fs::create_dir_all(res.join("bin")).unwrap();
         std::fs::write(res.join("bin/Rscript"), "").unwrap();
+        std::fs::write(res.join("bin/R"), "#!/bin/sh\nR_HOME_DIR=\"/Library/Frameworks/R.framework/Resources\"\n").unwrap();
         let root = tmp.join("runtimes");
         assert_eq!(super::detect(&root, &pin), RStatus::Missing);
         let home = install_expanded(&tmp.join("unpacked"), &root, &pin.r_version).unwrap();
         assert_eq!(home, r_home(&root, &pin.r_version));
+        let script = std::fs::read_to_string(home.join("bin/R")).unwrap();
+        assert!(script.contains(&format!("R_HOME_DIR=\"{}\"", home.display())), "{script}");
         assert_eq!(super::detect(&root, &pin), RStatus::Found(pin.r_version.clone()));
         assert!(install_expanded(&tmp.join("nothing"), &root, "1.0.0").is_err());
         let _ = std::fs::remove_dir_all(&tmp);

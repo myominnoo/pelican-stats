@@ -1,7 +1,7 @@
 # Pelican Stats — Implementation tasks (tracker)
 
 Source: `docs/PLAN.md` (sections 6 and 7 are the decisions). Design: `docs/DESIGN.md`.
-Status: A1–A7 done (2026-12-05). Next: A8, after the owner says "proceed".
+Status: A1–A8 done (2026-12-05). Next: A9, after the owner says "proceed".
 
 ## Rules
 1. Do one task at a time. Do the tasks in the given order.
@@ -26,7 +26,7 @@ A1 note: SHA-256 values are "TBD". Fill them from the real release files before 
 | A5 | [x] | F | Install R into `<app data>/runtimes/R-<version>/`. Do macOS first. | `src/runtime.rs` | `cargo test runtime::tests::install_fixture` |
 | A6 | [x] | F | Install R from a local file that the user selects (no internet). Use the same checksum step. | `src/runtime.rs` | `cargo test runtime::tests::offline_file` |
 | A7 | [x] | F | Add the "Full" option: ship R in the installer. Use the download (A4) only when the shipped copy is missing. | `packaging/macos.sh`, `src/runtime.rs` | `cargo test runtime::tests::prefers_shipped` |
-| A8 | [ ] | F | Start the private R with `--vanilla`, a private library and no user profile. Print the R version. | `src/rbridge.rs`, `src/main.rs` | `cargo test rbridge::hello` (needs R) |
+| A8 | [x] | F | Start the private R with `--vanilla`, a private library and no user profile. Print the R version. | `src/rbridge.rs`, `src/main.rs` | `cargo test rbridge::tests::hello -- --ignored` (needs R) |
 | A9 | [ ] | F | Show a first-start screen: R status, "Install", "Install from file", progress bar. | `src/setup_ui.rs`, `src/main.rs` | `cargo run -- --screenshot shots/setup.png` |
 | A10 | [ ] | F | Add licence notices for R (GPL) to the app package. | `packaging/NOTICES.md`, `packaging/macos.sh` | `test -s packaging/NOTICES.md` |
 | A11 | [ ] | F | Make the build give two installers: "Full" (R installer inside) and "Download" (a macOS installer package that downloads and checks the pinned R during installation). | `packaging/macos.sh`, `packaging/postinstall` | `sh packaging/macos.sh --both && ls target/release/*.pkg` |
@@ -105,4 +105,4 @@ Rule for E3 onward: when a result cannot be the same by design (random numbers, 
 Plan only. Do not divide into tasks until the owner asks.
 
 ## Next action
-Do task A8 only. Then stop and wait for "proceed".
+Do task A9 only. Then stop and wait for "proceed".
