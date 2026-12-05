@@ -17,6 +17,8 @@ pub struct Download {
 
 #[derive(Debug, Clone, Deserialize)]
 pub struct RPin {
+    /// `r_version` in r-version.json, `version` in quarto-version.json (same layout).
+    #[serde(alias = "version")]
     pub r_version: String,
     pub platforms: BTreeMap<String, Download>,
 }
@@ -189,7 +191,21 @@ pub fn choose_source(pin: &RPin, shipped: Option<&Path>) -> Result<Source, Strin
     Ok(Source::Download(d.clone()))
 }
 
-#[cfg(test)]
+/// Quarto (reports), pinned like R: version, per-platform URL and SHA-256 (task B5).
+pub const QUARTO_JSON: &str = include_str!("../runtime/quarto-version.json");
+pub fn quarto_pin() -> Result<RPin, String> { RPin::parse(QUARTO_JSON) }
+
+/// Unpack a checked Quarto archive into `<root>/quarto-<version>/` (macOS/Linux .tar.gz).
+pub fn install_quarto(archive: &Path, root: &Path, version: &str) -> Result<PathBuf, String> {
+    let home = root.join(format!("quarto-{version}"));
+    let _ = std::fs::remove_dir_all(&home);
+    std::fs::create_dir_all(&home).map_err(|e| e.to_string())?;
+    let st = std::process::Command::new("tar").arg("-xzf").arg(archive).arg("-C").arg(&home).status().map_err(|e| format!("tar: {e}"))?;
+    if !st.success() { return Err(format!("could not unpack {}", archive.display())); }
+    if !home.join("bin").join("quarto").is_file() { return Err("no bin/quarto in the Quarto archive".into()); }
+    Ok(home)
+}
+
 mod tests {
     use super::*;
 
@@ -301,6 +317,24 @@ mod tests {
         // Shipped and correct: use it.
         std::fs::write(tmp.join("R-test.pkg"), "abc").unwrap();
         assert_eq!(choose_source(&pin, Some(&tmp)).unwrap(), Source::Shipped(tmp.join("R-test.pkg")));
+        let _ = std::fs::remove_dir_all(&tmp);
+    }
+
+    #[test]
+    fn quarto_pin() {
+        let pin = super::quarto_pin().expect("quarto pin parses");
+        assert_eq!(pin.r_version, "1.11.9");
+        assert!(pin.platforms.values().all(|d| d.is_pinned() && d.url.starts_with("https://github.com/quarto-dev/")));
+        assert!(pin.platforms.contains_key("macos-aarch64") && pin.platforms.contains_key("windows-x86_64"));
+        // install from a tiny archive shaped like Quarto's
+        let tmp = std::env::temp_dir().join(format!("pelican-quarto-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&tmp);
+        std::fs::create_dir_all(tmp.join("src/bin")).unwrap();
+        std::fs::write(tmp.join("src/bin/quarto"), "#!/bin/sh\n").unwrap();
+        let tgz = tmp.join("q.tar.gz");
+        assert!(std::process::Command::new("tar").arg("-czf").arg(&tgz).arg("-C").arg(tmp.join("src")).arg(".").status().unwrap().success());
+        let home = install_quarto(&tgz, &tmp.join("runtimes"), &pin.r_version).unwrap();
+        assert!(home.ends_with("quarto-1.11.9") && home.join("bin/quarto").is_file());
         let _ = std::fs::remove_dir_all(&tmp);
     }
 }
