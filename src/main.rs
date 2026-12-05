@@ -15,18 +15,20 @@ use std::sync::mpsc::{self, Receiver};
 
 // Keep all interface copy at the requested compact size. Results, commands,
 // paths, and numbers retain their separate JetBrains Mono code size.
-const TYPE_SECTION: f32 = 11.0;
-const TYPE_CARD: f32 = 11.0;
-const TYPE_BODY: f32 = 11.0;
+// Type scale (docs/DESIGN.md §4): Body 12, Title 12 bold, Small 11, Code 12.5. Set once here.
+const TYPE_BODY: f32 = 12.0;
 const TYPE_SMALL: f32 = 11.0;
-const TYPE_LABEL: f32 = 11.0;
-const TYPE_CAPTION: f32 = 11.0;
-const TYPE_TINY: f32 = 11.0;
 const TYPE_CODE: f32 = 12.5;
+const TYPE_SECTION: f32 = TYPE_BODY;
+const TYPE_CARD: f32 = TYPE_BODY;
+const TYPE_LABEL: f32 = TYPE_BODY;
+const TYPE_CAPTION: f32 = TYPE_SMALL;
+const TYPE_TINY: f32 = TYPE_SMALL;
 const TITLE_BAR_HEIGHT: f32 = if cfg!(target_os = "macos") { 32.0 } else { 40.0 };
 // 75% of the earlier 26/30 px, leaving a visible gap above and below.
 const TITLE_CONTROL_HEIGHT: f32 = if cfg!(target_os = "macos") { 20.0 } else { 22.0 };
-const TITLE_TYPE: f32 = 13.0;
+/// Titles are bold, not bigger.
+const TITLE_TYPE: f32 = TYPE_BODY;
 
 // Studio Light / Studio (dark) tokens from docs/craft-anything-design.md
 #[derive(Clone, Copy)]
@@ -497,7 +499,10 @@ impl eframe::App for App {
                     ui.separator();
                     let (text, tip, ok) = self.setup.status_line();
                     let col = if ok { pal(ui.ctx()).success } else { pal(ui.ctx()).quiet };
-                    if ui.add(egui::Label::new(RichText::new(text).size(TYPE_CAPTION).color(col)).sense(egui::Sense::click())).on_hover_text(tip).clicked() { self.setup.open(); }
+                    let r = ui.add(egui::Button::new(RichText::new(text).size(TYPE_CAPTION).color(col)).frame(false).min_size(egui::vec2(0.0, 18.0)))
+                        .on_hover_cursor(egui::CursorIcon::PointingHand).on_hover_text(tip);
+                    if r.hovered() { ui.painter().rect_stroke(r.rect, 4.0, egui::Stroke::new(1.0, pal(ui.ctx()).line)); }
+                    if r.clicked() { self.setup.open(); }
                 });
             });
         });

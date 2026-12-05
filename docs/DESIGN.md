@@ -40,12 +40,20 @@ Two themes: Studio Light and Studio Dark. Auto follows the system. The title bar
 - Both are embedded from `assets/fonts/` with their OFL licences.
 
 ## 4. Font sizes
-Use only these three sizes. Do not add other sizes.
-| Use | Size (pt) |
-|---|---|
-| All interface text: labels, buttons, menus, panes, dialog body, card and section titles (bold) | 11 |
-| Title bar labels, app name, dialog titles (bold), dialog close × | 13 |
-| Results, commands, code | 12.5 |
+Use these four roles only. Set them one time for the whole app (egui text styles and the `TYPE_*` constants). Do not give a label its own size.
+
+| Role | Size (pt) | Weight / colour | Used for |
+|---|---|---|---|
+| Body | 12 | regular, ink | every label, button, menu, field, dialog text; also the title bar |
+| Title | 12 | bold, ink | app name, window, dialog, pane, card and section titles |
+| Small | 11 | regular, quiet | hints, file paths, status bar |
+| Code | 12.5 | JetBrains Mono | results, commands, code |
+
+Rules:
+1. Titles are bold, not bigger.
+2. Show importance with weight and colour, not size.
+3. The title bar uses Body. It is not larger than the rest of the app.
+4. To add a size or role, change this file first.
 
 Dialogs (Settings, Set up R) use the same chrome: dimmed window, centred card, header with title and ×, separator, body, footer. A confirmation replaces the footer row; it never shares the row with other buttons.
 

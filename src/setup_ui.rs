@@ -112,7 +112,7 @@ impl Setup {
                 });
                 ui.separator();
                 egui::Frame::none().inner_margin(egui::Margin::symmetric(24.0, 16.0)).show(ui, |ui| {
-                    ui.label(RichText::new("Pelican Stats does its statistics with its own private copy of R. Your own R, if any, is not used.").color(pl.quiet));
+                    ui.label(RichText::new("Pelican Stats does its statistics with its own private copy of R. Your own R, if any, is not used.").color(pl.txt));
                     ui.add_space(12.0);
                     egui::Frame::none().fill(pl.res_bg).stroke(egui::Stroke::new(1.0, pl.line)).rounding(8.0).inner_margin(12.0).show(ui, |ui| {
                         ui.set_width(ui.available_width());
@@ -121,7 +121,7 @@ impl Setup {
                             ui.painter().circle_filled(r.center(), 4.0, if ok { pl.success } else { pl.quiet });
                             ui.label(RichText::new(text).font(crate::bold(crate::TYPE_BODY)).color(pl.txt));
                         });
-                        ui.label(RichText::new(self.home().display().to_string()).size(crate::TYPE_BODY).color(pl.quiet));
+                        ui.label(RichText::new(self.home().display().to_string()).size(crate::TYPE_SMALL).color(pl.quiet));
                     });
                     match &step {
                         Step::Working(msg, f) => { ui.add_space(12.0); ui.add(egui::ProgressBar::new(*f).text(msg.as_str()).fill(pl.accent).animate(true)); }
