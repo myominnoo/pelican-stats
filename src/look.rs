@@ -94,6 +94,10 @@ const DARK: Pal = Pal {
 pub fn pal(ui: &Ui) -> &'static Pal {
     of(ui.visuals().dark_mode)
 }
+/// The palette for a context (outside a Ui).
+pub fn pal_ctx(ctx: &Context) -> &'static Pal {
+    of(ctx.style().visuals.dark_mode)
+}
 pub fn of(dark: bool) -> &'static Pal {
     if dark { &DARK } else { &LIGHT }
 }

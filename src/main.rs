@@ -360,63 +360,54 @@ impl eframe::App for App {
         });
 
         // ---------- command + AI composer ----------
-        egui::TopBottomPanel::bottom("command").min_height(126.0).show(ctx, |ui| {
-            ui.add_space(6.0);
-            ui.horizontal(|ui| {
-                ui.selectable_value(&mut self.ai_mode, false, "Command");
-                ui.selectable_value(&mut self.ai_mode, true, "Ask AI");
-                if !self.ai_status.is_empty() {
-                    ui.label(RichText::new(&self.ai_status).size(TYPE_SMALL).color(if self.ai_result.is_some() { pl.accent } else { pl.quiet }));
-                }
-            });
-            egui::Frame::NONE.fill(pl.card).stroke(egui::Stroke::new(1.0_f32, pl.line)).corner_radius(8).inner_margin(egui::Margin::symmetric(12, 8)).show(ui, |ui| {
-                if self.ai_mode {
+        // ---------- composer, as Pelican Down chrome.rs composer(): one rounded card, inline buttons ----------
+        egui::TopBottomPanel::bottom("command").frame(egui::Frame::NONE.fill(look::pal_ctx(ctx).page).inner_margin(egui::Margin::symmetric(16, 10))).show(ctx, |ui| {
+            if !self.ai_status.is_empty() && self.ai_mode {
+                ui.label(RichText::new(&self.ai_status).size(TYPE_SMALL).color(if self.ai_result.is_some() { pl.accent } else { pl.quiet }));
+            }
+            let p = look::pal(ui);
+            egui::Frame::NONE.fill(p.card).stroke(egui::Stroke::new(1.3_f32, p.quiet)).corner_radius(12).inner_margin(egui::Margin::symmetric(12, 6)).show(ui, |ui| {
+                ui.horizontal(|ui| {
+                    ui.set_min_height(28.0);
                     let busy = self.ai_result.is_some();
-                    let response = ui.add_enabled(!busy, egui::TextEdit::multiline(&mut self.ai_prompt).desired_rows(2).desired_width(f32::INFINITY).hint_text("Ask for a Stata command or R function…"));
-                    let send_key = response.has_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter) && !i.modifiers.shift);
-                    ui.horizontal(|ui| {
-                        egui::ComboBox::from_id_salt("ai-language").selected_text(if self.ai_language == 0 { "Stata command" } else { "R function" }).show_ui(ui, |ui| {
-                            ui.selectable_value(&mut self.ai_language, 0, "Stata command");
-                            ui.selectable_value(&mut self.ai_language, 1, "R function");
-                        });
-                        let selected = self.ai_backends.get(self.ai_selected).map(|b| b.name.as_str()).unwrap_or("No AI detected");
-                        egui::ComboBox::from_id_salt("ai-backend").selected_text(selected).show_ui(ui, |ui| for (index, backend) in self.ai_backends.iter().enumerate() {
-                            ui.selectable_value(&mut self.ai_selected, index, &backend.name);
-                        });
-                        ui.label(RichText::new("Enter to write · Shift+Enter for a new line").size(TYPE_SMALL).color(pl.quiet));
-                        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                            let ready = !busy && !self.ai_prompt.trim().is_empty();
-                            if ui.add_enabled(ready, egui::Button::new(if busy { "Writing…" } else { "Write command" })).clicked() { self.ask_ai(); }
-                        });
+                    let right = if self.ai_mode { 300.0 } else { 40.0 };
+                    let w = ui.available_width() - right;
+                    let (text, hint, font) = if self.ai_mode {
+                        (&mut self.ai_prompt, "Ask for a Stata command or R function. Press Enter to write it.", TextStyle::Body)
+                    } else {
+                        (&mut self.input, "Type a command, e.g. summarize price. Press Enter to run it.", TextStyle::Monospace)
+                    };
+                    let response = ui.add_enabled(!(self.ai_mode && busy), egui::TextEdit::multiline(text).font(font).frame(false).desired_rows(1).desired_width(w).hint_text(hint));
+                    if !self.ai_mode && self.focus_cmd && self.screenshot.is_none() { response.request_focus(); self.focus_cmd = false; }
+                    let enter = response.has_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter) && !i.modifiers.shift);
+                    let mut go = enter;
+                    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                        let on = if self.ai_mode { !busy && !self.ai_prompt.trim().is_empty() } else { !self.input.trim().is_empty() };
+                        let (b, resp) = ui.allocate_exact_size(egui::vec2(30.0, 28.0), if on { egui::Sense::click() } else { egui::Sense::hover() });
+                        ui.painter().rect_filled(b, 6.0, if on { p.brand } else { p.side });
+                        look::glyph(ui.painter(), b.center(), "Right", if on { p.on_accent } else { p.quiet });
+                        let tip = if self.ai_mode { "Write the command" } else { "Run" };
+                        if resp.on_hover_text(tip).clicked() && on { go = true; }
+                        if self.ai_mode {
+                            look::seg(ui, &mut self.ai_language, &[(0usize, "Stata"), (1, "R")]);
+                        }
                     });
-                    if send_key && !busy { self.ask_ai(); }
-                } else {
-                    let response = ui.add(egui::TextEdit::multiline(&mut self.input).font(TextStyle::Monospace).desired_rows(2).desired_width(f32::INFINITY).hint_text("Type a command, e.g. summarize price"));
-                    if self.focus_cmd && self.screenshot.is_none() { response.request_focus(); self.focus_cmd = false; }
-                    let run_key = response.has_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter) && !i.modifiers.shift);
-                    ui.horizontal(|ui| {
-                        ui.label(RichText::new("Enter to run · Shift+Enter for a new line").size(TYPE_SMALL).color(pl.quiet));
-                        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                            if ui.add_enabled(!self.input.trim().is_empty(), egui::Button::new("Run")).clicked() {
-                                let command = std::mem::take(&mut self.input);
-                                self.submit(command);
-                            }
-                        });
-                    });
-                    if run_key {
-                        let command = std::mem::take(&mut self.input);
-                        self.submit(command);
-                        self.focus_cmd = true;
+                    if go {
+                        if self.ai_mode { if !busy && !self.ai_prompt.trim().is_empty() { self.ask_ai(); } }
+                        else if !self.input.trim().is_empty() {
+                            let command = std::mem::take(&mut self.input);
+                            self.submit(command);
+                            self.focus_cmd = true;
+                        }
                     }
-                    if response.has_focus() && !self.history.is_empty() && !ui.input(|i| i.modifiers.shift) {
+                    if !self.ai_mode && response.has_focus() && !self.history.is_empty() && !ui.input(|i| i.modifiers.shift) {
                         let (up, down) = ui.input(|i| (i.key_pressed(egui::Key::ArrowUp), i.key_pressed(egui::Key::ArrowDown)));
                         let n = self.history.len();
-                        if up { let p = self.hist_pos.map(|p| p.saturating_sub(1)).unwrap_or(n - 1); self.hist_pos = Some(p); self.input = self.history[p].0.clone(); }
-                        if down { match self.hist_pos { Some(p) if p + 1 < n => { self.hist_pos = Some(p + 1); self.input = self.history[p + 1].0.clone(); } _ => { self.hist_pos = None; self.input.clear(); } } }
+                        if up { let q = self.hist_pos.map(|q| q.saturating_sub(1)).unwrap_or(n - 1); self.hist_pos = Some(q); self.input = self.history[q].0.clone(); }
+                        if down { match self.hist_pos { Some(q) if q + 1 < n => { self.hist_pos = Some(q + 1); self.input = self.history[q + 1].0.clone(); } _ => { self.hist_pos = None; self.input.clear(); } } }
                     }
-                }
+                });
             });
-            ui.add_space(6.0);
         });
 
         // ---------- Review (history) ----------
