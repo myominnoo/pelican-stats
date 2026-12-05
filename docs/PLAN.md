@@ -53,7 +53,10 @@ Status: owner approved. Sections 6 and 7 are the current decisions; they replace
 
 ## 6. Owner decisions (2026-12-05)
 - Proof: keep the coverage list. Run Stata-vs-Pelican benchmarks; track results over time (pass/fail, max difference, run date, versions).
-- R: always the private R with pinned packages. Two install options under review: (a) download at first start with checksum and offline file; (b) ship R in the installer and install packages from a pinned JSON/lock file.
+- R: always the private R with pinned packages. The build makes two installers (owner decision 2026-12-05):
+  1. "Full": the R installer is packaged inside the app installer. No download for R.
+  2. "Download": the app installer downloads the pinned R during installation, with a checksum check.
+  In both, packages install from the lock file. If R is still missing at first start (for example the download failed), the app offers download or "install from file".
 - Projects store R version and exact package versions.
 - AI privacy: strictly metadata (names, labels, types, summaries) by default. Only a setting can change this.
 - AI record: every AI action is saved as R and/or Stata commands.
@@ -63,7 +66,7 @@ Status: owner approved. Sections 6 and 7 are the current decisions; they replace
 - Mata: translate into our interpreter (see 7).
 
 ## 7. Accepted additions (owner approved 2026-12-05)
-- Installer: choose (b) "ship R, install pinned packages" with (a) as fallback. Note: packages still download unless binaries are bundled; for full offline, bundle binary packages too. Bundling R means GPL notices must ship with the app.
+- Installer: two builds, "Full" and "Download" (see section 6). Note: packages still download unless binaries are bundled; for full offline, bundle binary packages too. Bundling R means GPL notices must ship with the app.
 - Use `renv.lock` (not a custom JSON). It already stores exact versions and sources. One lock per app release; projects copy it.
 - Quarto: pin the Quarto version too and install it the same way as R.
 - Benchmarks: one do-file per command with fixed example data; store expected Stata output in the repo; run in CI on every change; tolerance per value (e.g. 1e-6 relative); a dashboard of pass rate per tier.

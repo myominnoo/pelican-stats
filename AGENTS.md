@@ -45,6 +45,19 @@ The tool that builds and checks this project (Rust workspace, egui UI). Useful p
 - `crates/engine/src/tools/` — tool implementations (reports, website capture…); `crates/ai/src/rebuild/` — the rebuild/check loop.
 - Licensed MIT/Apache-2.0; its fonts are OFL. Copy nothing without keeping their licences.
 
+## Code review: lean, efficient, fast
+Do this review before each push, and when the owner asks.
+1. Read the whole codebase. Do not read only the changed files.
+2. Remove code that is not used. Remove duplicate code.
+3. Keep each function short. Give each function one job.
+4. Do not do slow work in the frame loop. Do file, network and R work on a background thread. Calculate values one time and keep them (cache).
+5. Do not copy large data when a reference is sufficient.
+6. Add a dependency only when it removes much of our own code. Remove dependencies that are not used.
+7. Make the release build small and fast (`cargo build --release`).
+8. Keep refactor changes separate from feature changes (one commit each).
+9. Run `cargo clippy` and `cargo test`. Make sure that both pass.
+10. Write the findings and the changes in the commit message.
+
 ## Rules for future work
 - Write our own code from the rules; never paste decompiled code or Stata text/help into this repo.
 - Mark any formula not confirmed from the binary, ado-files or manuals as `estimated` in mechanics.json.
