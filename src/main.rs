@@ -319,177 +319,98 @@ impl eframe::App for App {
 
         if self.show_settings {
             let mut close_settings = false;
-            let dialog_width = ctx.screen_rect().width().min(980.0) - 48.0;
-            let dialog_height = ctx.screen_rect().height().min(720.0) - 48.0;
-            egui::Area::new(egui::Id::new("settings-dim"))
-                .order(egui::Order::Foreground)
-                .fixed_pos(ctx.screen_rect().min)
-                .show(ctx, |ui| {
-                    let (rect, response) = ui.allocate_exact_size(ctx.screen_rect().size(), egui::Sense::click());
-                    ui.painter().rect_filled(rect, 0.0, Color32::from_black_alpha(135));
-                    if response.clicked() { close_settings = true; }
-                });
-            egui::Area::new(egui::Id::new("settings-dialog"))
-                .order(egui::Order::Foreground)
-                .anchor(egui::Align2::CENTER_CENTER, egui::Vec2::ZERO)
-                .show(ctx, |ui| {
-                  egui::Frame::none().fill(pl.card).stroke(egui::Stroke::new(1.0, pl.line)).rounding(8.0).shadow(ctx.style().visuals.window_shadow).inner_margin(0.0).show(ui, |ui| {
-                    ui.set_min_size(egui::vec2(dialog_width, dialog_height));
-                    ui.set_max_size(egui::vec2(dialog_width, dialog_height));
-                    ui.allocate_ui_with_layout(egui::vec2(dialog_width, 44.0), egui::Layout::left_to_right(egui::Align::Center), |ui| {
-                        ui.add_space(24.0);
-                        ui.label(RichText::new("Settings").font(bold(TITLE_TYPE)).color(pl.txt));
-                        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                            ui.add_space(20.0);
-                            if ui.add(egui::Button::new(RichText::new("×").size(TITLE_TYPE).color(pl.quiet)).frame(false).min_size(egui::vec2(TITLE_CONTROL_HEIGHT, TITLE_CONTROL_HEIGHT))).on_hover_text("Close settings").clicked() {
-                                close_settings = true;
+            let size = egui::vec2(ctx.screen_rect().width().min(760.0) - 32.0, ctx.screen_rect().height().min(600.0) - 32.0);
+            dialog_dim(ctx, "settings-dim");
+            egui::Area::new(egui::Id::new("settings-dialog")).order(egui::Order::Foreground).anchor(egui::Align2::CENTER_CENTER, egui::Vec2::ZERO).show(ctx, |ui| {
+              if dialog_frame(ui, pl, size, "Settings", |ui, body_h| {
+                ui.horizontal_top(|ui| {
+                    ui.spacing_mut().item_spacing = egui::vec2(0.0, 0.0);
+                    // Sidebar: chrome fill, compact rows, icon + label, selected row filled.
+                    egui::Frame::none().fill(pl.chrome).inner_margin(egui::Margin::symmetric(8.0, 10.0)).show(ui, |ui| {
+                        ui.vertical(|ui| {
+                            ui.set_width(160.0);
+                            ui.set_height(body_h - 20.0);
+                            ui.spacing_mut().item_spacing.y = 2.0;
+                            for (index, icon, label) in [(0usize, "⚙", "General"), (1, "▣", "AI"), (2, "R", "Runtime")] {
+                                if nav_row(ui, pl, icon, label, self.settings_section == index) { self.settings_section = index; }
                             }
                         });
                     });
-                    ui.separator();
-                    ui.horizontal_top(|ui| {
-                        ui.allocate_ui_with_layout(egui::vec2(210.0, dialog_height - 74.0), egui::Layout::top_down(egui::Align::Min), |ui| {
-                            ui.add_space(24.0);
-                            ui.spacing_mut().item_spacing.y = 8.0;
-                            for (index, icon, label) in [(0, "⚙", "General"), (1, "▣", "AI"), (2, "R", "Runtime")] {
-                                let selected = self.settings_section == index;
-                                let text = RichText::new(format!("{icon}   {label}")).font(if selected { bold(TYPE_BODY) } else { FontId::new(TYPE_BODY, egui::FontFamily::Proportional) });
-                                if ui.add_sized([186.0, 48.0], egui::SelectableLabel::new(selected, text)).clicked() {
-                                    self.settings_section = index;
-                                }
+                    egui::ScrollArea::vertical().id_salt("settings-content").auto_shrink([false, false]).max_height(body_h).show(ui, |ui| {
+                      egui::Frame::none().inner_margin(egui::Margin::symmetric(16.0, 14.0)).show(ui, |ui| { ui.vertical(|ui| {
+                        ui.set_width(size.x - 160.0 - 16.0 - 32.0 - 12.0);
+                        ui.spacing_mut().item_spacing = egui::vec2(8.0, 8.0);
+                        match self.settings_section {
+                            0 => {
+                                page_title(ui, pl, "General");
+                                group(ui, pl, "Appearance", |ui| {
+                                    row(ui, pl, "Theme", |ui| { if theme_toggle(ui, &mut self.theme, pl) { set_theme(ctx, self.theme); } });
+                                    row(ui, pl, "Results text size", |ui| { ui.add(egui::Slider::new(&mut self.text_size, 10.0..=18.0).step_by(0.5).suffix(" pt")); });
+                                });
                             }
-                        });
-                        ui.separator();
-                        ui.vertical(|ui| {
-                          ui.set_width(dialog_width - 260.0);
-                          egui::ScrollArea::vertical().id_salt("settings-content").auto_shrink([false, false]).show(ui, |ui| {
-                            ui.set_width(dialog_width - 276.0);
-                            ui.add_space(24.0);
-                            match self.settings_section {
-                                0 => {
-                                    ui.label(RichText::new("General").font(bold(TITLE_TYPE)));
-                                    ui.label(RichText::new("Choose how Pelican Stats looks and how results are displayed.").size(TYPE_BODY).color(pl.quiet));
-                                    ui.add_space(16.0);
-                                    setting_card(ui, pl, |ui| {
-                                        ui.horizontal(|ui| {
-                                            ui.vertical(|ui| {
-                                                ui.label(RichText::new("Appearance").font(bold(TYPE_BODY)));
-                                                ui.label(RichText::new("Follow your computer or choose a theme.").size(TYPE_BODY).color(pl.quiet));
-                                            });
-                                            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                                                if theme_toggle(ui, &mut self.theme, pl) { set_theme(ctx, self.theme); }
+                            1 => {
+                                page_title(ui, pl, "AI");
+                                group(ui, pl, "Assistant", |ui| {
+                                    let name = self.ai_backends.get(self.ai_selected).map(|b| b.name.clone()).unwrap_or_else(|| "No AI selected".into());
+                                    row(ui, pl, &name, |ui| { if ui.button("Detect").clicked() { self.detect_ai(); } });
+                                    if !self.ai_backends.is_empty() {
+                                        row(ui, pl, "Use", |ui| {
+                                            egui::ComboBox::from_id_salt("ai-backend-settings").selected_text(&self.ai_backends[self.ai_selected].name).width(220.0).show_ui(ui, |ui| {
+                                                for (index, backend) in self.ai_backends.iter().enumerate() { ui.selectable_value(&mut self.ai_selected, index, &backend.name); }
                                             });
                                         });
-                                    });
-                                    ui.add_space(16.0);
-                                    setting_card(ui, pl, |ui| {
-                                        ui.label(RichText::new("Results text").font(bold(TYPE_BODY)));
-                                        ui.label(RichText::new("Adjust the monospaced text used in Results and commands.").size(TYPE_BODY).color(pl.quiet));
-                                        ui.add_space(12.0);
-                                        ui.add(egui::Slider::new(&mut self.text_size, 10.0..=18.0).step_by(0.5).suffix(" pt"));
-                                    });
-                                }
-                                1 => {
-                                    let providers = self.ai_backends.iter().filter(|b| b.kind == ai::BackendKind::Provider).count();
-                                    let harnesses = self.ai_backends.iter().filter(|b| b.kind == ai::BackendKind::Harness).count();
-                                    ui.label(RichText::new("AI").font(bold(TITLE_TYPE)));
-                                    ui.label(RichText::new("Choose the assistant that writes commands for you to review.").size(TYPE_BODY).color(pl.quiet));
-                                    ui.add_space(16.0);
-                                    setting_card(ui, pl, |ui| {
-                                        ui.horizontal(|ui| {
-                                            ui.vertical(|ui| {
-                                                ui.label(RichText::new(self.ai_backends.get(self.ai_selected).map(|b| b.name.as_str()).unwrap_or("No AI selected")).font(bold(TYPE_BODY)));
-                                                ui.label(RichText::new(self.ai_backends.get(self.ai_selected).map(|b| b.detail.as_str()).unwrap_or("Run detection to find providers and signed-in tools.")).size(TYPE_BODY).color(pl.quiet));
-                                            });
-                                            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                                                if ui.button("Detect").clicked() { self.detect_ai(); }
-                                            });
-                                        });
-                                        ui.add_space(12.0);
-                                        ui.horizontal(|ui| {
-                                            ui.label(RichText::new(format!("Providers ({providers})")).font(bold(TYPE_BODY)));
-                                            ui.label(RichText::new(format!("Harnesses ({harnesses})")).font(bold(TYPE_BODY)));
-                                        });
-                                        if !self.ai_backends.is_empty() {
-                                            egui::ComboBox::from_id_salt("ai-backend-settings").selected_text(&self.ai_backends[self.ai_selected].name).width(320.0).show_ui(ui, |ui| {
-                                                for (index, backend) in self.ai_backends.iter().enumerate() {
-                                                    ui.selectable_value(&mut self.ai_selected, index, &backend.name);
-                                                }
-                                            });
-                                        }
-                                        ui.label(RichText::new(&self.ai_status).size(TYPE_BODY).color(if self.ai_result.is_some() { pl.accent } else { pl.quiet }));
-                                    });
-                                    ui.add_space(16.0);
-                                    ui.label(RichText::new("Found on this computer").font(bold(TYPE_BODY)));
-                                    ui.add_space(8.0);
-                                    if self.ai_backends.is_empty() {
-                                        setting_card(ui, pl, |ui| { ui.label(RichText::new("Nothing ready yet. Start a local model or sign in to a supported coding tool, then choose Detect.").size(TYPE_BODY).color(pl.quiet)); });
-                                    } else {
-                                        let backend_rows: Vec<(String, String)> = self.ai_backends.iter().map(|b| (b.name.clone(), b.detail.clone())).collect();
-                                        for (index, (name, detail)) in backend_rows.iter().enumerate() {
-                                            setting_card(ui, pl, |ui| {
-                                                ui.horizontal(|ui| {
-                                                    ui.vertical(|ui| {
-                                                        ui.label(RichText::new(name).font(bold(TYPE_BODY)));
-                                                        ui.label(RichText::new(detail).size(TYPE_BODY).color(pl.quiet));
-                                                    });
-                                                    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                                                        if ui.selectable_label(self.ai_selected == index, if self.ai_selected == index { "In use" } else { "Use" }).clicked() { self.ai_selected = index; }
-                                                    });
-                                                });
-                                            });
-                                            ui.add_space(8.0);
-                                        }
                                     }
-                                }
-                                _ => {
-                                    ui.label(RichText::new("R runtime").font(bold(TITLE_TYPE)));
-                                    ui.label(RichText::new("Pelican Stats does its statistics with its own private copy of R. Your own R is not used for this.").size(TYPE_BODY).color(pl.quiet));
-                                    ui.add_space(16.0);
-                                    ui.label(RichText::new("Private R").font(bold(TYPE_BODY)));
-                                    setting_card(ui, pl, |ui| { self.setup.panel(ui, pl); });
-                                    ui.add_space(16.0);
-                                    ui.label(RichText::new("Your own R (for the r command, until the private R bridge is ready)").font(bold(TYPE_BODY)));
-                                    setting_card(ui, pl, |ui| {
-                                        ui.horizontal(|ui| {
-                                            ui.label(RichText::new(if self.r_connected { "●  Connected" } else { "●  Not found" }).font(bold(TYPE_BODY)).color(if self.r_connected { pl.success } else { pl.err }));
-                                            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                                                if ui.button("Find automatically").clicked() {
-                                                    self.rscript_path = detect_rscript().map(|p| p.display().to_string()).unwrap_or_default();
-                                                    (self.r_connected, self.r_status_detail) = test_rscript(&self.rscript_path);
-                                                }
-                                            });
+                                    ui.label(RichText::new(&self.ai_status).size(TYPE_SMALL).color(if self.ai_result.is_some() { pl.accent } else { pl.quiet }));
+                                });
+                                group(ui, pl, "Found on this computer", |ui| {
+                                    if self.ai_backends.is_empty() {
+                                        ui.label(RichText::new("Nothing ready yet. Start a local model or sign in to a supported coding tool, then choose Detect.").size(TYPE_SMALL).color(pl.quiet));
+                                    }
+                                    let rows: Vec<String> = self.ai_backends.iter().map(|b| b.name.clone()).collect();
+                                    for (index, name) in rows.iter().enumerate() {
+                                        row(ui, pl, name, |ui| {
+                                            if ui.selectable_label(self.ai_selected == index, if self.ai_selected == index { "In use" } else { "Use" }).clicked() { self.ai_selected = index; }
                                         });
-                                        ui.label(RichText::new(&self.r_status_detail).size(TYPE_BODY).color(pl.quiet));
-                                        ui.add_space(12.0);
-                                        ui.label(RichText::new("Rscript executable").font(bold(TYPE_BODY)));
-                                        ui.horizontal(|ui| {
-                                            let response = ui.add(egui::TextEdit::singleline(&mut self.rscript_path).desired_width(380.0).hint_text("Choose Rscript or enter its full path"));
-                                            if response.changed() {
-                                                self.r_connected = false;
-                                                self.r_status_detail = "Choose Test connection to verify this path.".into();
-                                            }
-                                            if ui.button("Choose…").clicked() {
-                                                let mut picker = rfd::FileDialog::new().set_title("Choose the Rscript executable");
-                                                if let Some(parent) = Path::new(&self.rscript_path).parent().filter(|p| p.exists()) { picker = picker.set_directory(parent); }
-                                                if let Some(path) = picker.pick_file() {
-                                                    self.rscript_path = path.display().to_string();
-                                                    (self.r_connected, self.r_status_detail) = test_rscript(&self.rscript_path);
-                                                }
-                                            }
-                                        });
-                                        if ui.add_enabled(!self.rscript_path.trim().is_empty(), egui::Button::new("Test connection")).clicked() {
+                                    }
+                                });
+                            }
+                            _ => {
+                                page_title(ui, pl, "Runtime");
+                                group(ui, pl, "Private R", |ui| { self.setup.panel(ui, pl); });
+                                group(ui, pl, "Your own R (for the r command, until the private R bridge is ready)", |ui| {
+                                    let found = if self.r_connected { "Connected" } else { "Not found" };
+                                    row(ui, pl, found, |ui| {
+                                        if ui.button("Find automatically").clicked() {
+                                            self.rscript_path = detect_rscript().map(|p| p.display().to_string()).unwrap_or_default();
                                             (self.r_connected, self.r_status_detail) = test_rscript(&self.rscript_path);
                                         }
                                     });
-                                }
+                                    ui.label(RichText::new(&self.r_status_detail).size(TYPE_SMALL).color(pl.quiet));
+                                    row(ui, pl, "Rscript", |ui| {
+                                        if ui.add_enabled(!self.rscript_path.trim().is_empty(), egui::Button::new("Test")).clicked() {
+                                            (self.r_connected, self.r_status_detail) = test_rscript(&self.rscript_path);
+                                        }
+                                        if ui.button("Choose…").clicked() {
+                                            let mut picker = rfd::FileDialog::new().set_title("Choose the Rscript executable");
+                                            if let Some(parent) = Path::new(&self.rscript_path).parent().filter(|p| p.exists()) { picker = picker.set_directory(parent); }
+                                            if let Some(path) = picker.pick_file() {
+                                                self.rscript_path = path.display().to_string();
+                                                (self.r_connected, self.r_status_detail) = test_rscript(&self.rscript_path);
+                                            }
+                                        }
+                                        if ui.add(egui::TextEdit::singleline(&mut self.rscript_path).desired_width(220.0).hint_text("Path to Rscript")).changed() {
+                                            self.r_connected = false;
+                                            self.r_status_detail = "Choose Test to verify this path.".into();
+                                        }
+                                    });
+                                });
                             }
-                            ui.add_space(24.0);
-                          });
-                        });
+                        }
+                      }); });
                     });
-                  });
                 });
+              }) { close_settings = true; }
+            });
             if close_settings || ctx.input(|i| i.key_pressed(egui::Key::Escape)) { self.show_settings = false; }
         }
 
@@ -967,13 +888,73 @@ fn set_theme(ctx: &egui::Context, v: u8) {
     ctx.set_theme(match v { 0 => egui::ThemePreference::System, 2 => egui::ThemePreference::Dark, _ => egui::ThemePreference::Light });
 }
 
-fn setting_card(ui: &mut egui::Ui, pl: Pal, content: impl FnOnce(&mut egui::Ui)) {
-    egui::Frame::none()
-        .fill(pl.res_bg)
-        .stroke(egui::Stroke::new(1.0, pl.line))
-        .rounding(8.0)
-        .inner_margin(16.0)
-        .show(ui, content);
+// ---------- dialog kit (docs/DESIGN.md §5): one look for every dialog ----------
+
+/// Light dim behind a dialog.
+fn dialog_dim(ctx: &egui::Context, id: &str) {
+    egui::Area::new(egui::Id::new(id)).order(egui::Order::Foreground).fixed_pos(ctx.screen_rect().min).show(ctx, |ui| {
+        let (rect, _) = ui.allocate_exact_size(ctx.screen_rect().size(), egui::Sense::click());
+        ui.painter().rect_filled(rect, 0.0, Color32::from_black_alpha(60));
+    });
+}
+
+/// Dialog card: centred title strip, body (gets its height), footer with a primary Close.
+/// Returns true when Close was pressed.
+fn dialog_frame(ui: &mut egui::Ui, pl: Pal, size: egui::Vec2, title: &str, body: impl FnOnce(&mut egui::Ui, f32)) -> bool {
+    const STRIP: f32 = 30.0;
+    const FOOTER: f32 = 52.0;
+    let mut close = false;
+    egui::Frame::none().fill(pl.card).stroke(egui::Stroke::new(1.0, pl.line)).rounding(10.0).shadow(ui.style().visuals.window_shadow).show(ui, |ui| {
+        ui.set_min_size(size);
+        ui.set_max_size(size);
+        ui.vertical(|ui| {
+        ui.spacing_mut().item_spacing = egui::vec2(0.0, 0.0);
+        let (strip, _) = ui.allocate_exact_size(egui::vec2(size.x, STRIP), egui::Sense::hover());
+        ui.painter().rect_filled(strip, egui::Rounding { nw: 10.0, ne: 10.0, sw: 0.0, se: 0.0 }, pl.chrome);
+        ui.painter().text(strip.center(), egui::Align2::CENTER_CENTER, title, bold(TYPE_BODY), pl.txt);
+        ui.painter().hline(strip.x_range(), strip.bottom(), egui::Stroke::new(1.0, pl.separator));
+        body(ui, size.y - STRIP - FOOTER);
+        ui.allocate_ui_with_layout(egui::vec2(size.x, FOOTER), egui::Layout::right_to_left(egui::Align::Center), |ui| {
+            ui.add_space(16.0);
+            let b = egui::Button::new(RichText::new("Close").color(Color32::WHITE)).fill(pl.accent).min_size(egui::vec2(84.0, 26.0));
+            if ui.add(b).clicked() { close = true; }
+        });
+        });
+    });
+    close
+}
+
+/// Sidebar row: icon and label; the selected row is filled.
+fn nav_row(ui: &mut egui::Ui, pl: Pal, icon: &str, label: &str, selected: bool) -> bool {
+    let (r, resp) = ui.allocate_exact_size(egui::vec2(ui.available_width(), 26.0), egui::Sense::click());
+    if selected || resp.hovered() { ui.painter().rect_filled(r, 6.0, if selected { pl.separator } else { pl.hover }); }
+    ui.painter().text(r.left_center() + egui::vec2(12.0, 0.0), egui::Align2::CENTER_CENTER, icon, FontId::proportional(TYPE_BODY), pl.quiet);
+    ui.painter().text(r.left_center() + egui::vec2(28.0, 0.0), egui::Align2::LEFT_CENTER, label, if selected { bold(TYPE_BODY) } else { FontId::proportional(TYPE_BODY) }, pl.txt);
+    resp.on_hover_cursor(egui::CursorIcon::PointingHand).clicked()
+}
+
+fn page_title(ui: &mut egui::Ui, pl: Pal, title: &str) {
+    ui.label(RichText::new(title).font(bold(TITLE_TYPE)).color(pl.txt));
+}
+
+/// A titled group card: small quiet heading inside, then rows.
+fn group(ui: &mut egui::Ui, pl: Pal, title: &str, content: impl FnOnce(&mut egui::Ui)) {
+    egui::Frame::none().fill(pl.res_bg).stroke(egui::Stroke::new(1.0, pl.line)).rounding(10.0).inner_margin(egui::Margin::symmetric(14.0, 10.0)).show(ui, |ui| {
+        ui.vertical(|ui| {
+            ui.set_width(ui.available_width());
+            ui.spacing_mut().item_spacing.y = 4.0;
+            ui.label(RichText::new(title).font(bold(TYPE_SMALL)).color(pl.quiet));
+            content(ui);
+        });
+    });
+}
+
+/// One settings row: label left, controls right, fixed row height.
+fn row(ui: &mut egui::Ui, pl: Pal, label: &str, controls: impl FnOnce(&mut egui::Ui)) {
+    ui.allocate_ui_with_layout(egui::vec2(ui.available_width(), 32.0), egui::Layout::left_to_right(egui::Align::Center), |ui| {
+        ui.label(RichText::new(label).size(TYPE_BODY).color(pl.txt));
+        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), controls);
+    });
 }
 
 fn studio(dark: bool) -> egui::Visuals {

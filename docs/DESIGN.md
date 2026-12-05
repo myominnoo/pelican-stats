@@ -55,7 +55,13 @@ Rules:
 3. The title bar uses Body. It is not larger than the rest of the app.
 4. To add a size or role, change this file first.
 
-Dialogs (Settings, Set up R) use the same chrome: dimmed window, centred card, header with title and ×, separator, body, footer. A confirmation replaces the footer row; it never shares the row with other buttons.
+Dialogs: every dialog uses the dialog kit in `src/main.rs` (`dialog_dim`, `dialog_frame`, `nav_row`, `page_title`, `group`, `row`):
+- Light dim behind (black 24%). Card radius 10, 1 px `line` border, shadow.
+- Title strip 30 px, `chrome` fill, title centred, Body bold.
+- Optional sidebar 160 px, `chrome` fill; rows 26 px, icon + label, selected row filled (`separator`), hover `hover`.
+- Page title (Title). Groups: cards radius 10, small bold quiet heading inside, rows 32 px with label left and controls right.
+- Footer 52 px with a primary "Close" (accent) at bottom right. Esc also closes.
+- A confirmation replaces its button row; it never shares the row with other buttons.
 
 ## 5. Layout
 ```
