@@ -32,6 +32,33 @@ Pin: R 4.6.1 (owner decision 2026-12-05). SHA-256 values computed from the CRAN 
 | A10 | [ ] | F | Add licence notices for R (GPL) to the app package. | `packaging/NOTICES.md`, `packaging/macos.sh` | `test -s packaging/NOTICES.md` |
 | A11 | [ ] | F | Make the build give two installers: "Full" (R installer inside) and "Download" (a macOS installer package that downloads and checks the pinned R during installation). | `packaging/macos.sh`, `packaging/postinstall` | `sh packaging/macos.sh --both && ls target/release/*.pkg` |
 
+## Phase S — Pelican suite look (source of truth: Pelican Down, screenshot 2026-12-05)
+Gaps found (Pelican Down → Pelican Stats today):
+1. Pelican Down is on egui 0.31; Pelican Stats on 0.29. Shared look code needs one version.
+2. Settings is a real OS window (traffic lights, native title) in Pelican Down; an overlay with a grey dim in Stats (the whole window turns grey).
+3. Icons are drawn line glyphs (`look::glyph`, 41 names) in Pelican Down; Stats uses text symbols (⚙ ▣ R, 🗁 ...).
+4. Title bar: Pelican Down is taller, app mark is the brand logo, one framed button, a divider, then a quiet page title; Stats has five framed menu buttons.
+5. Segment controls (Simple/Advanced, theme): grey tile, chosen cell is a white card with bold text. Stats "Ask AI / Command" uses a blue tint.
+6. Toolbar: Pelican Down `tool` buttons (outlined, glyph + word, radius 8, quiet when off). Stats uses default buttons.
+7. Settings rows: switches, segments and "Set up" buttons; Stats uses a slider (looks broken).
+8. Settings sidebar runs full height; footer sits under the content only.
+9. Composer: one rounded card (radius 12, 1.3 px quiet edge) with inline buttons and a blue arrow button. Stats input is different.
+10. Page: `page` background with cards for panes (radius 12). Stats panes are flat panels.
+
+Tasks (one at a time; R = refactor, F = feature):
+| # | St | Type | Task | Files | Verify |
+|---|---|---|---|---|---|
+| S1 | [ ] | R | Upgrade eframe/egui 0.29 → 0.31 (same as Pelican Down). No visual change. | `Cargo.toml`, `src/main.rs`, `src/setup_ui.rs` | `cargo build && cargo test` |
+| S2 | [ ] | R | Add `src/look.rs`: palette, type scale, `theme()`, `card`, `primary`, `seg`, `switch`, `row`, `nav`, `tool`, `icon_button`, `theme_toggle`, `glyph`, `mark` — same API and numbers as Pelican Down (owner's code; later a shared `pelican-look` crate). | `src/look.rs`, `src/main.rs` | `cargo test look::` |
+| S3 | [ ] | R | Use `look::theme()` and `look::glyph`; remove our duplicate palette, studio() and glyph code. | `src/main.rs` | `cargo run -- --screenshot shots/s3.png` |
+| S4 | [ ] | F | Title bar like Pelican Down: logo mark, name (Card bold), menus, divider, quiet page title, `seg` for Ask AI / Command, `theme_toggle`, settings `icon_button`. | `src/main.rs` | screenshot vs picture-11 |
+| S5 | [ ] | F | Toolbar with `look::tool` buttons and glyph icons. | `src/main.rs` | screenshot |
+| S6 | [ ] | F | Settings as a native window (`show_viewport_immediate`), no dim; full-height sidebar with `nav`; `card` groups; footer `primary` Close under the content. | `src/main.rs`, `src/settings.rs` | screenshot of the Settings window |
+| S7 | [ ] | F | Settings controls: `switch`, `seg` (results text size: Small / Normal / Large), no slider. | `src/settings.rs` | screenshot |
+| S8 | [ ] | F | Composer card like Pelican Down (radius 12, inline Run, blue arrow). | `src/main.rs` | screenshot |
+| S9 | [ ] | F | Panes as cards on the `page` background (History, Results, Variables, Properties). | `src/main.rs` | screenshot |
+| S10 | [ ] | R | Move `look.rs` into a shared `pelican-look` crate used by both apps (needs owner OK: new repository or a folder in one repo). | `Cargo.toml`, `src/look.rs` | `cargo build` in both apps |
+
 ## Phase B — Package and tool versions
 | # | St | Type | Task | Files | Verify |
 |---|---|---|---|---|---|
