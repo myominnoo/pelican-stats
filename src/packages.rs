@@ -74,7 +74,8 @@ mod tests {
         let pin = crate::runtime::RPin::shipped().unwrap();
         assert_eq!(lock.r.version, pin.r_version, "lock and R pin agree");
         assert_eq!(lock.snapshot_date(), Some("2026-12-01"));
-        for p in ["jsonlite", "haven", "readr", "vctrs"] { assert!(lock.packages.contains_key(p), "{p} pinned"); }
+        for p in ["haven", "readr", "vctrs"] { assert!(lock.packages.contains_key(p), "{p} pinned"); }
+        assert!(!lock.packages.contains_key("jsonlite"), "only what is asked for, plus its dependencies");
         assert!(Lock::parse(&LOCK_JSON.replace("/cran/2026-12-01", "/cran/latest")).is_err(), "undated snapshot refused");
         assert!(Lock::parse("{}").is_err());
     }

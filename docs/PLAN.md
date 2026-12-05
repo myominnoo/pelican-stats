@@ -74,3 +74,14 @@ Status: owner approved. Sections 6 and 7 are the current decisions; they replace
 - Metadata summaries can still reveal people (e.g. min/max of a rare group). Default: no value lists, no min/max for ID-like or date-of-birth variables; small counts (<5) hidden.
 - Mata: do not clone Stata code. Write our own Mata interpreter: parse Mata syntax; run matrix maths in R (base matrices, `Matrix`); map common Mata functions (st_data, st_view, st_store, st_matrix, invsym, cholesky, optimize, moptimize) first. Full Mata (compiled .mo libraries, pointers, classes, structs) is very large; plan it as tier 3 and measure coverage the same way as commands.
 - Results not identical by design (random numbers, optimizer paths): document each and set a seed rule so runs repeat inside Pelican Stats.
+
+## 8. R speed and latency (plan)
+Goal: a command answers as fast as Stata's for normal data. Rules:
+1. Start R once, at app start, in the background. Keep it open. Never start R per command (a cold start is about 0.2–1 s; with packages loaded, more).
+2. Load the common add-ons (haven, later data.table) one time at start-up, while the user reads the window.
+3. Keep the dataset inside R. Send only the command and get back only the printed result and a small summary (variable list, counts). Never copy the whole dataset between the app and R for each command.
+4. Talk over a local pipe (stdin/stdout) with short line-based messages. A round trip is under 1 ms; the time is the calculation itself.
+5. Run each command on a background thread. The window never freezes. Long work shows progress and a Cancel button (interrupt R, keep the session).
+6. Large data: use `data.table`/`arrow`/`vroom` for reading (task later); use the Data Editor with paging, so only visible rows come from R.
+7. Measure: a benchmark per command (C3) also records time; a slow command is a bug.
+Expected latency: start-up 1–2 s one time (hidden behind the window); simple commands (summarize, tabulate on ~100k rows) ~5–50 ms; model fitting depends on the data, like in Stata.

@@ -60,9 +60,10 @@ Tasks (one at a time; R = refactor, F = feature):
 | S10 | [x] | R | Use Pelican Down's own `src/look.rs` directly (`#[path]` module; owner decision 2026-12-05). No copy, so the apps cannot drift. | `Cargo.toml`, `src/look.rs` | `cargo build` in both apps |
 
 ## Phase B — Package and tool versions
+Rule (owner 2026-12-05): add R add-ons one at a time, only when a feature needs them. Start with `haven`. Later candidates: `data.table`, `arrow`, `vroom` (fast reading of large data). Each add-on: one task, lock updated, its dependencies listed by the lock tool, not by hand.
 | # | St | Type | Task | Files | Verify |
 |---|---|---|---|---|---|
-| B1 | [x] | F | Add `runtime/renv.lock` with `jsonlite` and `haven` and one fixed package-snapshot URL. Read the lock in Rust. | `runtime/renv.lock`, `src/packages.rs`, `src/main.rs` | `cargo test packages::tests::parse_lock` |
+| B1 | [x] | F | Add `runtime/renv.lock` with `haven` only (plus its required dependencies) and one fixed package-snapshot URL. Read the lock in Rust. | `runtime/renv.lock`, `src/packages.rs`, `src/main.rs` | `cargo test packages::tests::parse_lock` |
 | B2 | [ ] | F | Install the locked packages into the private library. Use binary packages only. | `src/packages.rs`, `runtime/bootstrap.R` | `cargo test packages::restore` (needs R) |
 | B3 | [ ] | F | Compare the installed packages with the lock. Show missing and wrong versions. | `src/packages.rs`, `runtime/check.R` | `cargo test packages::check` (needs R) |
 | B4 | [ ] | F | Add the package step to the first-start screen, with progress and "Try again". | `src/setup_ui.rs` | `cargo run -- --screenshot shots/setup-pkgs.png` |
