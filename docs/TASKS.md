@@ -1,0 +1,107 @@
+# Pelican Stats — Implementation tasks (tracker)
+
+Source: `docs/PLAN.md` (sections 6 and 7 are the decisions). Design: `docs/DESIGN.md`.
+Status: A1–A5 done (2026-12-05). Next: A6, after the owner says "proceed".
+
+## Rules
+1. Do one task at a time. Do the tasks in the given order.
+2. Each task gives a working result that you can test.
+3. Each task changes 3 files or fewer, and approximately 150 lines or fewer. If a task is larger, divide it.
+4. Do not mix refactor work and new features in one task.
+5. Each task has one verification command. Make sure that it passes before you start the next task.
+6. After each task, update its status. Then stop and wait for the owner to say "proceed".
+
+Status: [ ] to do · [~] in progress · [x] done. Type: F = feature, R = refactor.
+Test names: unit tests sit in a `tests` module, so the full name is `<module>::tests::<test>` (example: `runtime::tests::detect`).
+A1 note: SHA-256 values are "TBD". Fill them from the real release files before A5.
+"(needs R)" = the test runs only on a computer with the private R installed (`-- --ignored`).
+
+## Phase A — Private R runtime
+| # | St | Type | Task | Files | Verify |
+|---|---|---|---|---|---|
+| A1 | [x] | F | Write the pinned R version, download URL per platform and SHA-256 in a file. Load the file in Rust. | `runtime/r-version.json`, `src/runtime.rs`, `src/main.rs` (+ `Cargo.toml`: serde) | `cargo test runtime::tests::loads_pin` |
+| A2 | [x] | F | Find R in the app's private folder only. Give the status: found, missing or wrong version. | `src/runtime.rs` | `cargo test runtime::tests::detect` |
+| A3 | [x] | F | Calculate the SHA-256 of a file. Compare it with the pinned value. | `src/runtime.rs`, `Cargo.toml` | `cargo test runtime::tests::checksum` |
+| A4 | [x] | F | Download a file with progress. Continue after an interruption. Check the SHA-256 at the end. | `src/download.rs`, `src/main.rs`, `Cargo.toml` | `cargo test download::tests::file_url` |
+| A5 | [x] | F | Install R into `<app data>/runtimes/R-<version>/`. Do macOS first. | `src/runtime.rs` | `cargo test runtime::tests::install_fixture` |
+| A6 | [ ] | F | Install R from a local file that the user selects (no internet). Use the same checksum step. | `src/runtime.rs` | `cargo test runtime::offline_file` |
+| A7 | [ ] | F | Add the installer option: ship R in the installer. Use the download (A4) only when the shipped copy is missing. | `packaging/macos.sh`, `src/runtime.rs` | `cargo test runtime::prefers_shipped` |
+| A8 | [ ] | F | Start the private R with `--vanilla`, a private library and no user profile. Print the R version. | `src/rbridge.rs`, `src/main.rs` | `cargo test rbridge::hello` (needs R) |
+| A9 | [ ] | F | Show a first-start screen: R status, "Install", "Install from file", progress bar. | `src/setup_ui.rs`, `src/main.rs` | `cargo run -- --screenshot shots/setup.png` |
+| A10 | [ ] | F | Add licence notices for R (GPL) to the app package. | `packaging/NOTICES.md`, `packaging/macos.sh` | `test -s packaging/NOTICES.md` |
+
+## Phase B — Package and tool versions
+| # | St | Type | Task | Files | Verify |
+|---|---|---|---|---|---|
+| B1 | [ ] | F | Add `runtime/renv.lock` with `jsonlite` and `haven` and one fixed package-snapshot URL. Read the lock in Rust. | `runtime/renv.lock`, `src/packages.rs`, `src/main.rs` | `cargo test packages::parse_lock` |
+| B2 | [ ] | F | Install the locked packages into the private library. Use binary packages only. | `src/packages.rs`, `runtime/bootstrap.R` | `cargo test packages::restore` (needs R) |
+| B3 | [ ] | F | Compare the installed packages with the lock. Show missing and wrong versions. | `src/packages.rs`, `runtime/check.R` | `cargo test packages::check` (needs R) |
+| B4 | [ ] | F | Add the package step to the first-start screen, with progress and "Try again". | `src/setup_ui.rs` | `cargo run -- --screenshot shots/setup-pkgs.png` |
+| B5 | [ ] | F | Pin Quarto (version, URL, SHA-256). Install it with the same steps as R. | `runtime/quarto-version.json`, `src/runtime.rs` | `cargo test runtime::quarto_pin` |
+| B6 | [ ] | F | Save the R version and the lock in each project file. Show a warning when the project and the app runtime are different. | `src/project.rs`, `src/main.rs` | `cargo test project::records_runtime` |
+| B7 | [ ] | F | Keep each runtime in its own versioned folder. Open an old project with its own runtime. | `src/runtime.rs`, `src/project.rs` | `cargo test runtime::per_project` |
+| B8 | [ ] | F | Write the session information (R, packages, snapshot date) at the top of each log and report. | `src/rbridge.rs`, `src/main.rs` | `cargo test rbridge::session_info` (needs R) |
+
+## Phase C — R bridge and first command
+| # | St | Type | Task | Files | Verify |
+|---|---|---|---|---|---|
+| C1 | [ ] | F | Keep one R process open. Send one JSON request. Read one JSON reply. | `src/rbridge.rs`, `runtime/server.R` | `cargo test rbridge::roundtrip` (needs R) |
+| C2 | [ ] | F | Keep the dataset in R. Load the example data. Return the number of variables and observations. | `src/rbridge.rs`, `runtime/server.R` | `cargo test rbridge::load_data` (needs R) |
+| C3 | [ ] | F | Add the benchmark harness: a do-file, saved Stata output, a tolerance per value, a result file (pass/fail, largest difference, date, versions). | `tests/bench.rs`, `bench/README.md`, `bench/summarize/` | `cargo test bench::harness` |
+| C4 | [ ] | F | Run `summarize` in R with Stata rules (percentiles, variance). Show the output in Results. Return `r()` values. | `runtime/pelican/summarize.R`, `src/commands.rs` | `cargo test bench::summarize` (needs R) |
+| C5 | [ ] | R | Send all R commands through one dispatch table. Do not change the output. | `src/commands.rs` | `cargo test` |
+| C6 | [ ] | F | Read and write `.dta` files with `haven`. Keep labels and formats. | `runtime/pelican/dta.R`, `src/commands.rs` | `cargo test bench::dta_roundtrip` (needs R) |
+
+## Phase D — AI detection and use
+| # | St | Type | Task | Files | Verify |
+|---|---|---|---|---|---|
+| D1 | [ ] | R | Move the AI detection into one function that you can test. Do not change the behaviour. | `src/ai.rs` | `cargo test ai::detect` |
+| D2 | [ ] | F | Make the metadata for the AI: names, labels, types and summaries. Hide counts below 5. Hide min and max of ID and date-of-birth variables. Never add values. | `src/ai_meta.rs`, `src/main.rs` | `cargo test ai_meta::privacy_rules` |
+| D3 | [ ] | F | Add the privacy setting. The default is "metadata only". Only Settings can change it. | `src/ai.rs`, `src/main.rs` | `cargo test ai::no_raw_data` |
+| D4 | [ ] | F | Add the procedure registry with 3 entries (summarize, tabulate, regress). Each entry has: id, title, Stata command, R function, typed arguments, checks, output type, example prompts, version. | `registry/procedures.json`, `src/registry.rs`, `src/main.rs` | `cargo test registry::loads` |
+| D5 | [ ] | F | Let the AI select an entry and fill its arguments. Check the arguments against the dataset. | `src/ai.rs`, `src/registry.rs` | `cargo test registry::validate_args` |
+| D6 | [ ] | F | Add two run modes: "approve each step" and "run all". "Run all" stops at an error or a failed check and shows a summary. | `src/ai.rs`, `src/main.rs` | `cargo test ai::run_modes` |
+| D7 | [ ] | F | Save each AI step in History as a Stata command and an R command. | `src/ai.rs`, `src/main.rs` | `cargo test ai::records_commands` |
+| D8 | [ ] | F | When no entry fits, show AI code in "draft" mode only. Never run draft code automatically. | `src/ai.rs`, `src/main.rs` | `cargo test ai::draft_never_runs` |
+
+## Phase E — Tier-1 commands (approximately 50)
+| # | St | Type | Task | Files | Verify |
+|---|---|---|---|---|---|
+| E1 | [ ] | F | Make the coverage list: command, options, status (done, partial, missing), benchmark. Select the tier-1 commands from the owner's do-files and common use. | `bench/coverage.csv`, `tests/coverage.rs` | `cargo test coverage::valid` |
+| E2 | [ ] | F | Add a pass-rate report per tier from the benchmark results. | `tests/coverage.rs`, `bench/report.md` | `cargo test coverage::report` |
+| E3… | [ ] | F | One task per command: R function with Stata rules, a registry entry, a benchmark. Do one command per task. | `runtime/pelican/<cmd>.R`, `registry/procedures.json`, `bench/<cmd>/` | `cargo test bench::<cmd>` (needs R) |
+
+Rule for E3 onward: when a result cannot be the same by design (random numbers, optimizer path), write it down in the coverage list and set a seed rule.
+
+## Phase F — Tables, graphs and reports
+| # | St | Type | Task | Files | Verify |
+|---|---|---|---|---|---|
+| F1 | [ ] | F | Make one publication table (Table 1) in R. Show it in Results. Export it to Word. | `runtime/pelican/table1.R`, `registry/procedures.json`, `src/commands.rs` | `cargo test bench::table1` (needs R) |
+| F2 | [ ] | F | Make one graph (histogram) with ggplot2. Show it in the Graph window. | `runtime/pelican/histogram.R`, `src/main.rs` | `cargo test bench::histogram_png` (needs R) |
+| F3 | [ ] | F | Make a Quarto report from the session log. Include the session information. | `runtime/pelican/report.R`, `src/commands.rs` | `cargo test bench::report_html` (needs R) |
+| F4… | [ ] | F | Add each next table or graph type as one task (model table, box plot, scatter, Kaplan-Meier, forest). | per type | `cargo test bench::<type>` (needs R) |
+
+## Phase G — Ado interpreter
+| # | St | Type | Task | Files | Verify |
+|---|---|---|---|---|---|
+| G1 | [ ] | F | Run local and global macros and `display`. | `src/ado.rs`, `src/main.rs` | `cargo test ado::macros` |
+| G2 | [ ] | F | Run `program define … end` and call the program. | `src/ado.rs` | `cargo test ado::program` |
+| G3 | [ ] | F | Run `syntax` and `args`. | `src/ado.rs` | `cargo test ado::syntax` |
+| G4 | [ ] | F | Run `foreach`, `forvalues`, `while`, `if/else`. | `src/ado.rs` | `cargo test ado::loops` |
+| G5 | [ ] | F | Read and set `r()` and `e()`. | `src/ado.rs`, `src/commands.rs` | `cargo test ado::stored_results` |
+| G6 | [ ] | F | Find and load `.ado` files from the ado path. | `src/ado.rs` | `cargo test ado::autoload` |
+
+## Phase H — Mata interpreter (our own code, subset first)
+| # | St | Type | Task | Files | Verify |
+|---|---|---|---|---|---|
+| H1 | [ ] | F | Parse Mata expressions and matrices. Do the maths in R. | `src/mata.rs`, `runtime/pelican/mata.R`, `src/main.rs` | `cargo test mata::matrix_ops` |
+| H2 | [ ] | F | Add data access: `st_data`, `st_view`, `st_store`, `st_matrix`. | `src/mata.rs`, `runtime/pelican/mata.R` | `cargo test mata::st_functions` (needs R) |
+| H3 | [ ] | F | Add `invsym` and `cholesky`. | `runtime/pelican/mata.R` | `cargo test mata::linear_algebra` (needs R) |
+| H4 | [ ] | F | Add `optimize` and `moptimize`. | `runtime/pelican/mata.R`, `src/mata.rs` | `cargo test mata::optimize` (needs R) |
+| H5 | [ ] | F | Add Mata rows to the coverage list. Put pointers, classes, structs and `.mo` libraries in tier 3. | `bench/coverage.csv` | `cargo test coverage::valid` |
+
+## Phase I — Node board
+Plan only. Do not divide into tasks until the owner asks.
+
+## Next action
+Do task A6 only. Then stop and wait for "proceed".

@@ -237,7 +237,7 @@ impl Interp {
             if vl.len() == 1 || c == "tab1" {
                 for i in vl { self.tab1(i, &m, &mut t); }
             } else if vl.len() == 2 {
-                self.tab2(vl[0], vl[1], &m, opt(&p.opts, "chi2", 3).is_some(), &mut t);
+                { let lr = p.opts.split(|c: char| !c.is_alphanumeric()).any(|w| w == "lrchi2"); self.tab2(vl[0], vl[1], &m, opt(&p.opts, "chi2", 3).is_some(), lr, &mut t); }
             } else { return Err("too many variables specified".into()); }
         } else if is("correlate", 3) || c == "pwcorr" {
             self.need_data()?;
@@ -262,6 +262,12 @@ impl Interp {
             if vl.is_empty() { return Err("varlist required".into()); }
             let m = self.sample(&p)?;
             self.regress(&vl, &m, opt(&p.opts, "noconstant", 5).is_some(), &mut t)?;
+        } else if is("logit", 3) || is("logistic", 4) {
+            self.need_data()?;
+            let vl = self.ds.varlist(&p.args)?;
+            if vl.len() < 2 { return Err("dependent variable and predictors required".into()); }
+            let m = self.sample(&p)?;
+            self.logit(&vl, &m, opt(&p.opts, "noconstant", 5).is_some(), is("logistic", 4), &mut t)?;
         } else if c == "ttest" {
             self.need_data()?;
             self.ttest(&p, &mut t)?;
@@ -430,7 +436,7 @@ impl Interp {
         t(format!("{:>20} │ {:>10} {:>10.2}", "Total", tot, 100.0));
     }
 
-    fn tab2(&self, a: usize, b: usize, m: &[bool], chi: bool, t: &mut impl FnMut(String)) {
+    fn tab2(&self, a: usize, b: usize, m: &[bool], chi: bool, lr: bool, t: &mut impl FnMut(String)) {
         let key = |i: usize, r: usize| -> Option<(String, f64)> {
             match &self.ds.vars[i].col { Col::Num(x) => if x[r].is_nan() { None } else { Some((fmt_g(x[r]), x[r])) }, Col::Str(x) => if x[r].is_empty() { None } else { Some((x[r].clone(), 0.0)) } }
         };
@@ -475,6 +481,15 @@ impl Interp {
             t(String::new());
             t(format!("          Pearson chi2({}) = {:>8.4}   Pr = {:.3}", df, x2, chi2_upper(x2, df)));
         }
+        if lr {
+            // FUN_100946ff0: G2 = 2 * sum O ln(O/E), zero cells skipped; df = (r-1)(c-1)
+            let mut g = 0.0;
+            for i in 0..ra.len() { for j in 0..cb.len() { let o = tab[i][j] as f64; if o > 0.0 { let e = rows[i] as f64 * cols[j] as f64 / n as f64; g += o * (o / e).ln(); } } }
+            g *= 2.0;
+            let df = ((ra.len() - 1) * (cb.len() - 1)) as f64;
+            if !chi { t(String::new()); }
+            t(format!(" likelihood-ratio chi2({}) = {:>8.4}   Pr = {:.3}", df, g, chi2_upper(g, df)));
+        }
     }
 
     fn regress(&self, vl: &[usize], m: &[bool], nocons: bool, t: &mut impl FnMut(String)) -> Result<(), String> {
@@ -490,7 +505,27 @@ impl Interp {
             let x = xrow(r);
             for a in 0..k { xty[a] += x[a] * cols[0][r]; for b in 0..k { xtx[a][b] += x[a] * x[b]; } }
         }
-        let inv = invert(&xtx).ok_or("matrix not invertible (collinear variables)")?;
+        let inv = match invert(&xtx) {
+            Some(i) => i,
+            None => {
+                // Rule from sub_100653bd0: a collinear term is dropped with a note and the fit continues.
+                let mut keep = vec![vl[0]];
+                for &v in &vl[1..] {
+                    let mut trial = keep.clone();
+                    trial.push(v);
+                    let kk = trial.len() - 1 + if nocons { 0 } else { 1 };
+                    let mut a = vec![vec![0.0; kk]; kk];
+                    for &r in &rows {
+                        let mut x: Vec<f64> = trial[1..].iter().map(|&i| self.ds.vars[i].nums().unwrap()[r]).collect();
+                        if !nocons { x.push(1.0); }
+                        for i in 0..kk { for j in 0..kk { a[i][j] += x[i] * x[j]; } }
+                    }
+                    if invert(&a).is_some() { keep.push(v); } else { t(format!("note: {} omitted because of collinearity", self.ds.vars[v].name)); }
+                }
+                if keep.len() == vl.len() { return Err("matrix not invertible".into()); }
+                return self.regress(&keep, m, nocons, t);
+            }
+        };
         let beta: Vec<f64> = (0..k).map(|a| (0..k).map(|b| inv[a][b] * xty[b]).sum()).collect();
         let ybar = rows.iter().map(|&r| cols[0][r]).sum::<f64>() / n as f64;
         let mut rss = 0.0;
@@ -532,6 +567,68 @@ impl Interp {
         Ok(())
     }
 
+    fn logit(&self, vl: &[usize], m: &[bool], nocons: bool, odds: bool, t: &mut impl FnMut(String)) -> Result<(), String> {
+        let cols: Vec<&Vec<f64>> = vl.iter().map(|&i| self.ds.vars[i].nums().ok_or(format!("{}: string variables not allowed", self.ds.vars[i].name))).collect::<Result<_, _>>()?;
+        let rows: Vec<usize> = (0..self.ds.nobs()).filter(|&r| m[r] && cols.iter().all(|c| !c[r].is_nan())).collect();
+        let k = vl.len() - 1 + usize::from(!nocons);
+        if rows.len() <= k { return Err("insufficient observations".into()); }
+        if rows.iter().any(|&r| cols[0][r] != 0.0 && cols[0][r] != 1.0) { return Err("outcome does not vary between 0 and 1".into()); }
+        let ones = rows.iter().filter(|&&r| cols[0][r] == 1.0).count();
+        if ones == 0 || ones == rows.len() { return Err("outcome does not vary".into()); }
+        let xrow = |r: usize| -> Vec<f64> { let mut x: Vec<f64> = cols[1..].iter().map(|c| c[r]).collect(); if !nocons { x.push(1.0); } x };
+        let loglik = |b: &[f64]| -> f64 { rows.iter().map(|&r| { let z = xrow(r).iter().zip(b).map(|(x, b)| x * b).sum::<f64>().clamp(-35.0, 35.0); cols[0][r] * z - (1.0 + z.exp()).ln() }).sum() };
+        let mut beta = vec![0.0; k];
+        let mut converged = false;
+        for _ in 0..16_000 {
+            let mut info = vec![vec![0.0; k]; k];
+            let mut score = vec![0.0; k];
+            for &r in &rows {
+                let x = xrow(r);
+                let z = x.iter().zip(&beta).map(|(x, b)| x * b).sum::<f64>().clamp(-35.0, 35.0);
+                let p = 1.0 / (1.0 + (-z).exp());
+                let w = (p * (1.0 - p)).max(1e-12);
+                for a in 0..k { score[a] += x[a] * (cols[0][r] - p); for b in 0..k { info[a][b] += x[a] * w * x[b]; } }
+            }
+            let inv = invert(&info).ok_or("covariance matrix is singular")?;
+            let step: Vec<f64> = (0..k).map(|a| (0..k).map(|b| inv[a][b] * score[b]).sum()).collect();
+            let old = loglik(&beta);
+            let mut scale = 1.0;
+            while scale > 1e-7 {
+                let trial: Vec<f64> = beta.iter().zip(&step).map(|(b, d)| b + scale * d).collect();
+                if loglik(&trial) >= old { beta = trial; break; }
+                scale *= 0.5;
+            }
+            if step.iter().map(|d| (scale * d).abs()).fold(0.0, f64::max) < 1e-6 { converged = true; break; }
+        }
+        let ll = loglik(&beta);
+        let mean = ones as f64 / rows.len() as f64;
+        let ll0 = rows.iter().map(|&r| if cols[0][r] == 1.0 { mean.ln() } else { (1.0 - mean).ln() }).sum::<f64>();
+        let lr = 2.0 * (ll - ll0);
+        let df = (k - usize::from(!nocons)) as f64;
+        let mut info = vec![vec![0.0; k]; k];
+        for &r in &rows { let x = xrow(r); let z = x.iter().zip(&beta).map(|(x, b)| x * b).sum::<f64>().clamp(-35.0, 35.0); let p = 1.0 / (1.0 + (-z).exp()); let w = (p * (1.0 - p)).max(1e-12); for a in 0..k { for b in 0..k { info[a][b] += x[a] * w * x[b]; } } }
+        let cov = invert(&info).ok_or("covariance matrix is singular")?;
+        t(String::new());
+        t(format!("Logistic regression{:>38}Number of obs   = {:>10}", "", rows.len()));
+        t(format!("{:>57}LR chi2({})      = {:>10.2}", "", df, lr));
+        t(format!("{:>57}Prob > chi2     = {:>10.4}", "", chi2_upper(lr, df)));
+        t(format!("Log likelihood = {:>12.5}{:>29}Pseudo R2       = {:>10.4}", ll, "", 1.0 - ll / ll0));
+        if !converged { t("note: convergence not achieved".into()); }
+        t(String::new());
+        t(rule(78));
+        t(format!("{:>12} │ {:<11} Std. err.      z    P>|z|     [95% conf. interval]", short(&self.ds.vars[vl[0]].name, 12), if odds { "Odds ratio" } else { "Coefficient" }));
+        t(format!("{}┼{}", rule(13), rule(64)));
+        for a in 0..k {
+            let name = if a < vl.len() - 1 { self.ds.vars[vl[a + 1]].name.clone() } else { "_cons".into() };
+            let se = cov[a][a].sqrt();
+            let z = beta[a] / se;
+            let (est, elo, ehi) = if odds { (beta[a].exp(), (beta[a] - 1.95996398454 * se).exp(), (beta[a] + 1.95996398454 * se).exp()) } else { (beta[a], beta[a] - 1.95996398454 * se, beta[a] + 1.95996398454 * se) };
+            t(format!("{:>12} │ {} {} {:>8.2} {:>8.3} {} {}", short(&name, 12), fw(est, 10), fw(se, 10), z, chi2_upper(z * z, 1.0), fw(elo, 12), fw(ehi, 11)));
+        }
+        t(rule(78));
+        Ok(())
+    }
+
     fn ttest(&self, p: &Parsed, t: &mut impl FnMut(String)) -> Result<(), String> {
         let m = self.sample(p)?;
         let get = |i: usize, f: &dyn Fn(usize) -> bool| -> Result<Vec<f64>, String> {
@@ -562,22 +659,32 @@ impl Interp {
             if lv.len() != 2 { return Err("more than 2 groups found, only 2 allowed".into()); }
             let a = get(i, &|r| gv.cell(r) == lv[0])?;
             let b = get(i, &|r| gv.cell(r) == lv[1])?;
-            head(t, "Two-sample t test with equal variances");
+            let welch = opt(&p.opts, "welch", 1).is_some() || p.opts.split(|c: char| !c.is_alphanumeric()).any(|w| w == "welch" || w == "w");
+            let uneq = welch || p.opts.split(|c: char| !c.is_alphanumeric()).any(|w| w.len() >= 3 && "unequal".starts_with(w));
+            head(t, if uneq { "Two-sample t test with unequal variances" } else { "Two-sample t test with equal variances" });
             row(t, &lv[0], &a);
             row(t, &lv[1], &b);
             let (n1, m1, s1) = ms(&a);
             let (n2, m2, s2) = ms(&b);
-            let sp = (((n1 - 1.0) * s1 * s1 + (n2 - 1.0) * s2 * s2) / (n1 + n2 - 2.0)).sqrt();
-            let se = sp * (1.0 / n1 + 1.0 / n2).sqrt();
+            let (se, df) = if uneq {
+                let v = s1 * s1 / n1 + s2 * s2 / n2;
+                let (a1, a2) = ((s1 * s1 / n1).powi(2), (s2 * s2 / n2).powi(2));
+                let df = if welch { -2.0 + v * v / (a1 / (n1 + 1.0) + a2 / (n2 + 1.0)) } else { v * v / (a1 / (n1 - 1.0) + a2 / (n2 - 1.0)) };
+                (v.sqrt(), df)
+            } else {
+                let sp = (((n1 - 1.0) * s1 * s1 + (n2 - 1.0) * s2 * s2) / (n1 + n2 - 2.0)).sqrt();
+                (sp * (1.0 / n1 + 1.0 / n2).sqrt(), n1 + n2 - 2.0)
+            };
             let d = m1 - m2;
-            let df = n1 + n2 - 2.0;
             let tv = d / se;
             let tc = inv_t2(0.05, df);
             t(format!("{}┼{}", rule(10), rule(67)));
             t(format!("{:>9} │ {:>8} {} {} {:>10} {} {}", "diff", "", fw(d, 10), fw(se, 10), "", fw(d - tc * se, 11), fw(d + tc * se, 10)));
             t(rule(78));
             t(format!("    diff = mean({}) - mean({})                          t = {:>8.4}", lv[0], lv[1], tv));
-            t(format!("H0: diff = 0                                     Degrees of freedom = {:>8}", df));
+            let dft = if welch { "Welch's degrees of freedom = " } else if uneq { "Satterthwaite's degrees of freedom = " } else { "Degrees of freedom = " };
+            let col = if welch { 41 } else if uneq { 33 } else { 49 };
+            t(format!("{:<col$}{}{:>8}", "H0: diff = 0", dft, g8(df), col = col));
             self.tails(t, tv, df, "diff");
         } else {
             let (v, val) = p.rest.split_once("==").ok_or("syntax: ttest var == # or ttest var, by(group)")?;
@@ -668,10 +775,11 @@ pub const HELP: &str = "Commands (abbreviations work, e.g. su, tab, reg):
   summarize [varlist] [if] [in] [, detail]
   list [varlist] [if] [in]  show observations
   count [if]                count observations
-  tabulate var1 [var2] [, chi2]   one- and two-way frequency tables
+  tabulate var1 [var2] [, chi2 lrchi2] one- and two-way frequency tables
   correlate varlist         correlation matrix
   regress y x1 x2 ... [, noconstant]   linear regression (OLS)
-  ttest var == #  |  ttest var, by(group)
+  logit y x1 x2 ... [, noconstant]  ·  logistic y x1 x2 ... (odds ratios)
+  ttest var == #  |  ttest var, by(group) [unequal welch]
   generate newvar = exp     create a variable  (replace var = exp to change it)
   egen newvar = mean(x) [, by(g)]   also total, count, sd, min, max, median
   drop/keep varlist | drop/keep if exp
@@ -682,3 +790,23 @@ pub const HELP: &str = "Commands (abbreviations work, e.g. su, tab, reg):
   set seed #  ·  clear  ·  help
 Expressions: + - * / ^  == != < > <= >=  & | !  and ln() exp() sqrt() abs()
   round() floor() ceil() int() min() max() cond() missing() runiform() rnormal()";
+
+fn g8(x: f64) -> String { if (x - x.round()).abs() < 1e-9 { format!("{}", x.round()) } else { let s = format!("{:.4}", x); s.trim_end_matches('0').to_string() } }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn binary_logit_and_logistic_produce_estimation_tables() {
+        let mut interp = Interp::new();
+        interp.run("sysuse");
+        let logit = interp.run("logit foreign weight");
+        assert!(logit.lines.iter().any(|(_, s)| s.contains("Logistic regression")));
+        assert!(logit.lines.iter().any(|(_, s)| s.contains("Pseudo R2")));
+        assert!(logit.lines.iter().any(|(_, s)| s.contains("Coefficient")));
+        let logistic = interp.run("logistic foreign weight");
+        assert!(logistic.lines.iter().any(|(_, s)| s.contains("Odds ratio")));
+        assert!(!logistic.lines.iter().any(|(k, _)| *k == Kind::Err));
+    }
+}

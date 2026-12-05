@@ -257,9 +257,10 @@ pub fn percentile(sorted: &[f64], p: f64) -> f64 {
     // Stata's default (summarize, detail) definition: average at exact boundaries.
     let n = sorted.len();
     if n == 0 { return f64::NAN; }
+    // FUN_100812b60: P = p·n/100; exact when the remainder of p·n by 100 is ~0.
     let np = n as f64 * p / 100.0;
     let i = np.floor() as usize;
-    if np == np.floor() && i > 0 {
+    if (p * n as f64 - 100.0 * np.floor()).abs() < 1e-9 && i > 0 {
         if i >= n { sorted[n - 1] } else { (sorted[i - 1] + sorted[i]) / 2.0 }
     } else {
         sorted[i.min(n - 1)]

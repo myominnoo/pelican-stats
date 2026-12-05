@@ -1,0 +1,8 @@
+{
+  "r_version": "4.5.2",
+  "platforms": {
+    "macos-aarch64": { "url": "https://cran.r-project.org/bin/macosx/big-sur-arm64/base/R-4.5.2-arm64.pkg", "sha256": "TBD" },
+    "macos-x86_64": { "url": "https://cran.r-project.org/bin/macosx/big-sur-x86_64/base/R-4.5.2-x86_64.pkg", "sha256": "TBD" },
+    "windows-x86_64": { "url": "https://cran.r-project.org/bin/windows/base/old/4.5.2/R-4.5.2-win.exe", "sha256": "TBD" }
+  }
+}

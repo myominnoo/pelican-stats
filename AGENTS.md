@@ -18,15 +18,24 @@ Build: `cargo build`. Self-check: `cargo run -- --screenshot shots/now.png` (sho
   - `sub_100946ec0` tabulate chi2 (df = (r−1)(c−1), also LR chi2)
   - Find more with string search on the exact output text, then follow references. Pseudo-C is register-level; arithmetic is hard to read.
 - `ado/base/<letter>/` — Stata's own ado-files (`*.ado` readable source for many commands, e.g. `t/ttest.ado`, `r/regress.ado` wrapper), help (`*.sthlp`, lists stored results such as `r(p1)…r(p99)`, `r(Var)`), dialogs (`*.dlg`). Best place to learn command syntax and options.
-  - `ttest ..., by()` defaults to equal variances; options `unequal` (Satterthwaite) and `welch` exist — not implemented here yet.
 - `docs/*.pdf` — the manuals (d = data, g = graphics, gs* = getting started, fn = functions…). Use for formulas in "Methods and formulas" sections.
 - `auto.dta` — vendor example data. Do not copy it; Pelican Stats ships its own synthetic `sysuse` data.
 - `stata.lic`, `isstata.140` — licence files. Never read, copy or commit them.
 
-## Fonts
-Full design notes on Craft Anything (fonts, type scale, themes, spacing): `docs/craft-anything-design.md`.
+## Interface design (source of truth)
+**`docs/DESIGN.md` is the source of truth** for design principles, visual theme, UI/UX, fonts, font sizes and layout. Follow it for all interface work; when code differs, the doc wins. Update the doc first when the owner asks for a design change. `docs/craft-anything-design.md` is background only.
 
-- Pelican Stats: Menlo (results/commands) and Helvetica (UI) from `/System/Library/Fonts`, falling back to egui's Hack / Ubuntu-Light (`install_fonts` in `src/main.rs`). The Stata binary names Menlo-Regular, Monaco, Helvetica and Courier.
+**`docs/PLAN.md`** holds the agreed upgrade direction (Stata syntax on an R engine, pinned R runtime, AI command registry, node workflow). Follow it for new features. **`docs/TASKS.md`** is the step-by-step tracker. Implement the tasks one by one; never do several at once:
+1. Do only the next unchecked task, in order.
+2. Keep to its limits (3 files or fewer, approximately 150 lines; no refactor mixed with features).
+3. Run its verification command. It must pass.
+4. Mark it [x] in docs/TASKS.md and set the next action.
+5. In the reply, tell the owner where to test it and how, in plain words: where to look in the app (for example "status bar, bottom right") and what to do or expect, plus the test command. If nothing is visible in the app yet, say so and say which later task makes it visible.
+6. Commit after each task (owner standing permission). Stage only the task's files and its tracker/doc updates; never stage Craft Anything records (craft.json, feed.json, usage.json, build-activity*.log, agent-session.jsonl, inbox/, checks/, capture/, attachments/, investigation.cany/, pinned/, shots/) or secrets. Message: `<task id>: <short summary>`.
+7. Push to `main` after a major task is complete: the last task of a phase (A, B, C, ...) or a task the owner calls major. Check first which workflows the push triggers; watch them with `gh run watch`.
+8. Stop. Wait for the owner to say "proceed" before the next task.
+
+- Applied in `apply_theme` and `install_fonts` (`src/main.rs`): Studio Light palette, accent #1659C4, danger #B3261E; Figtree (interface) and JetBrains Mono 12.5 pt (results/commands), embedded from `assets/fonts/` with their OFL licences.
 
 ## Reference: Craft Anything source at /Users/myominnoo/Documents/References/craft-anything-main (read-only)
 The tool that builds and checks this project (Rust workspace, egui UI). Useful places:
@@ -39,4 +48,4 @@ The tool that builds and checks this project (Rust workspace, egui UI). Useful p
 ## Rules for future work
 - Write our own code from the rules; never paste decompiled code or Stata text/help into this repo.
 - Mark any formula not confirmed from the binary, ado-files or manuals as `estimated` in mechanics.json.
-- Ideas next: `ttest, unequal`, `logit`, a do-file editor, reading `.dta` files.
+- Ideas next: `logit`, a do-file editor, reading `.dta` files.
