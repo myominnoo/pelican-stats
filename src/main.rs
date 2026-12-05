@@ -88,6 +88,7 @@ impl App {
             ai_backends, ai_selected: 0, ai_prompt: String::new(), ai_language: 0, ai_mode: false,
             ai_status, ai_result: None, show_ai: false, setup: setup_ui::Setup::new(),
         };
+        if !a.setup.ready() { a.settings_section = 2; a.show_settings = true; }
         for l in [
             "  ___  ____  _     ___ ___   _   _  _",
             " | _ \\| ___|| |   |_ _/ __| /_\\ | \\| |   Pelican Stats 1.0",
@@ -350,7 +351,7 @@ impl eframe::App for App {
                         ui.allocate_ui_with_layout(egui::vec2(210.0, dialog_height - 74.0), egui::Layout::top_down(egui::Align::Min), |ui| {
                             ui.add_space(24.0);
                             ui.spacing_mut().item_spacing.y = 8.0;
-                            for (index, icon, label) in [(0, "⚙", "General"), (1, "▣", "AI"), (2, "R", "R connection")] {
+                            for (index, icon, label) in [(0, "⚙", "General"), (1, "▣", "AI"), (2, "R", "Runtime")] {
                                 let selected = self.settings_section == index;
                                 let text = RichText::new(format!("{icon}   {label}")).font(if selected { bold(TYPE_BODY) } else { FontId::new(TYPE_BODY, egui::FontFamily::Proportional) });
                                 if ui.add_sized([186.0, 48.0], egui::SelectableLabel::new(selected, text)).clicked() {
@@ -442,9 +443,13 @@ impl eframe::App for App {
                                     }
                                 }
                                 _ => {
-                                    ui.label(RichText::new("R connection").font(bold(TITLE_TYPE)));
-                                    ui.label(RichText::new("Connect Pelican Stats to R installed on this computer.").size(TYPE_BODY).color(pl.quiet));
+                                    ui.label(RichText::new("R runtime").font(bold(TITLE_TYPE)));
+                                    ui.label(RichText::new("Pelican Stats does its statistics with its own private copy of R. Your own R is not used for this.").size(TYPE_BODY).color(pl.quiet));
                                     ui.add_space(16.0);
+                                    ui.label(RichText::new("Private R").font(bold(TYPE_BODY)));
+                                    setting_card(ui, pl, |ui| { self.setup.panel(ui, pl); });
+                                    ui.add_space(16.0);
+                                    ui.label(RichText::new("Your own R (for the r command, until the private R bridge is ready)").font(bold(TYPE_BODY)));
                                     setting_card(ui, pl, |ui| {
                                         ui.horizontal(|ui| {
                                             ui.label(RichText::new(if self.r_connected { "●  Connected" } else { "●  Not found" }).font(bold(TYPE_BODY)).color(if self.r_connected { pl.success } else { pl.err }));
@@ -488,7 +493,7 @@ impl eframe::App for App {
             if close_settings || ctx.input(|i| i.key_pressed(egui::Key::Escape)) { self.show_settings = false; }
         }
 
-        self.setup.show(ctx);
+        self.setup.poll();
         // ---------- status bar ----------
         egui::TopBottomPanel::bottom("status").show(ctx, |ui| {
             let ds = &self.interp.ds;
@@ -502,7 +507,7 @@ impl eframe::App for App {
                     let r = ui.add(egui::Button::new(RichText::new(text).size(TYPE_CAPTION).color(col)).frame(false).min_size(egui::vec2(0.0, 18.0)))
                         .on_hover_cursor(egui::CursorIcon::PointingHand).on_hover_text(tip);
                     if r.hovered() { ui.painter().rect_stroke(r.rect, 4.0, egui::Stroke::new(1.0, pal(ui.ctx()).line)); }
-                    if r.clicked() { self.setup.open(); }
+                    if r.clicked() { self.settings_section = 2; self.show_settings = true; }
                 });
             });
         });
