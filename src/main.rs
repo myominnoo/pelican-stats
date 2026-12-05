@@ -34,16 +34,12 @@ const CONTROL_HEIGHT: f32 = 28.0;
 /// Page and dialog titles: Section size, bold.
 const TITLE_TYPE: f32 = TYPE_SECTION;
 
-// Studio Light / Studio (dark) tokens from docs/craft-anything-design.md
+// Pelican suite palette, taken from look.rs (same as Pelican Down); names kept for this app.
 #[derive(Clone, Copy)]
 struct Pal { res_bg: Color32, err: Color32, success: Color32, cmd: Color32, txt: Color32, accent: Color32, chrome: Color32, line: Color32, separator: Color32, hover: Color32, quiet: Color32, card: Color32 }
 fn palette(dark: bool) -> Pal {
-    let h = |x: u32| Color32::from_rgb((x >> 16) as u8, (x >> 8) as u8, x as u8);
-    if dark {
-        Pal { res_bg: h(0x1B1C1F), err: h(0xFF6259), success: h(0x5BBF8F), cmd: h(0xF2F1EE), txt: h(0xF2F1EE), accent: h(0x74AAFF), chrome: h(0x101014), line: h(0x343436), separator: h(0x242527), hover: h(0x2A2B2E), quiet: h(0x8D8D8D), card: h(0x1B1C1F) }
-    } else {
-        Pal { res_bg: h(0xFAF9F7), err: h(0xB3261E), success: h(0x127536), cmd: h(0x101014), txt: h(0x101014), accent: h(0x1659C4), chrome: h(0xE9E8E4), line: h(0xCECDCB), separator: h(0xDBDAD8), hover: h(0xE4E4E1), quiet: h(0x5D5C5E), card: h(0xFAF9F7) }
-    }
+    let p = look::of(dark);
+    Pal { res_bg: p.card, err: p.bad, success: p.good, cmd: p.ink, txt: p.ink, accent: p.accent, chrome: p.side, line: p.line, separator: p.sel, hover: p.hover, quiet: p.quiet, card: p.card }
 }
 fn pal(ctx: &egui::Context) -> Pal { palette(ctx.style().visuals.dark_mode) }
 
@@ -219,9 +215,9 @@ impl eframe::App for App {
         let title_dark = ctx.style().visuals.dark_mode;
         let title_pl = palette(title_dark);
         egui::TopBottomPanel::top("title").exact_height(TITLE_BAR_HEIGHT)
-            .frame(egui::Frame::NONE.fill(title_pl.chrome).stroke(egui::Stroke::new(1.0, title_pl.separator)))
+            .frame(egui::Frame::NONE.fill(title_pl.chrome).stroke(egui::Stroke::new(1.0_f32, title_pl.separator)))
             .show(ctx, |ui| {
-            *ui.visuals_mut() = studio(title_dark);
+            look::set_tight(ui, true);
             ui.style_mut().text_styles.insert(TextStyle::Body, FontId::new(TYPE_BODY, egui::FontFamily::Proportional));
             ui.style_mut().text_styles.insert(TextStyle::Button, FontId::new(TYPE_BODY, egui::FontFamily::Proportional));
             ui.horizontal_centered(|ui| {
@@ -274,9 +270,9 @@ impl eframe::App for App {
                         ui.add_space(8.0);
                     }
                     ui.separator();
-                    if icon_button(ui, Glyph::Gear, "Settings", self.show_settings, title_pl).clicked() { self.show_settings = !self.show_settings; }
+                    if look::icon_button(ui, "Settings", "Settings", true).clicked() { self.show_settings = !self.show_settings; }
                     ui.separator();
-                    egui::Frame::NONE.fill(title_pl.card).stroke(egui::Stroke::new(1.0, title_pl.line)).corner_radius(4).show(ui, |ui| {
+                    egui::Frame::NONE.fill(title_pl.card).stroke(egui::Stroke::new(1.0_f32, title_pl.line)).corner_radius(4).show(ui, |ui| {
                         ui.horizontal(|ui| {
                             ui.spacing_mut().item_spacing.x = 0.0;
                             ui.selectable_value(&mut self.ai_mode, false, "Command");
@@ -295,7 +291,7 @@ impl eframe::App for App {
                             ui.close_menu();
                         }
                     });
-                    if theme_toggle(ui, &mut self.theme, title_pl) { set_theme(ctx, self.theme); }
+                    if look::theme_toggle(ui, &mut self.theme) { set_theme(ctx, self.theme); }
                     // the empty middle of the bar drags the window; double-click maximises
                     let r = ui.available_rect_before_wrap();
                     let resp = ui.interact(r, egui::Id::new("title-drag"), egui::Sense::click_and_drag());
@@ -348,7 +344,7 @@ impl eframe::App for App {
                             0 => {
                                 page_title(ui, pl, "General");
                                 group(ui, pl, "Appearance", |ui| {
-                                    row(ui, pl, "Theme", |ui| { if theme_toggle(ui, &mut self.theme, pl) { set_theme(ctx, self.theme); } });
+                                    row(ui, pl, "Theme", |ui| { if look::theme_toggle(ui, &mut self.theme) { set_theme(ctx, self.theme); } });
                                     row(ui, pl, "Results text size", |ui| { ui.add(egui::Slider::new(&mut self.text_size, 10.0..=18.0).step_by(0.5).suffix(" pt")); });
                                 });
                             }
@@ -431,7 +427,7 @@ impl eframe::App for App {
                     let col = if ok { pal(ui.ctx()).success } else { pal(ui.ctx()).quiet };
                     let r = ui.add(egui::Button::new(RichText::new(text).size(TYPE_SMALL).color(col)).frame(false).min_size(egui::vec2(0.0, 18.0)))
                         .on_hover_cursor(egui::CursorIcon::PointingHand).on_hover_text(tip);
-                    if r.hovered() { ui.painter().rect_stroke(r.rect, 4.0, egui::Stroke::new(1.0, pal(ui.ctx()).line), egui::StrokeKind::Inside); }
+                    if r.hovered() { ui.painter().rect_stroke(r.rect, 4.0, egui::Stroke::new(1.0_f32, pal(ui.ctx()).line), egui::StrokeKind::Inside); }
                     if r.clicked() { self.settings_section = 2; self.show_settings = true; }
                 });
             });
@@ -447,7 +443,7 @@ impl eframe::App for App {
                     ui.label(RichText::new(&self.ai_status).size(TYPE_SMALL).color(if self.ai_result.is_some() { pl.accent } else { pl.quiet }));
                 }
             });
-            egui::Frame::NONE.fill(pl.card).stroke(egui::Stroke::new(1.0, pl.line)).corner_radius(8).inner_margin(egui::Margin::symmetric(12, 8)).show(ui, |ui| {
+            egui::Frame::NONE.fill(pl.card).stroke(egui::Stroke::new(1.0_f32, pl.line)).corner_radius(8).inner_margin(egui::Margin::symmetric(12, 8)).show(ui, |ui| {
                 if self.ai_mode {
                     let busy = self.ai_result.is_some();
                     let response = ui.add_enabled(!busy, egui::TextEdit::multiline(&mut self.ai_prompt).desired_rows(2).desired_width(f32::INFINITY).hint_text("Ask for a Stata command or R function…"));
@@ -498,7 +494,7 @@ impl eframe::App for App {
         });
 
         // ---------- Review (history) ----------
-        egui::SidePanel::left("review").default_width(210.0).frame(egui::Frame::NONE.fill(pl.chrome).inner_margin(12).stroke(egui::Stroke::new(1.0, pl.line))).show(ctx, |ui| {
+        egui::SidePanel::left("review").default_width(210.0).frame(egui::Frame::NONE.fill(pl.chrome).inner_margin(12).stroke(egui::Stroke::new(1.0_f32, pl.line))).show(ctx, |ui| {
             ui.label(RichText::new("History").font(bold(TYPE_CARD)));
             ui.separator();
             let mut run = None;
@@ -513,7 +509,7 @@ impl eframe::App for App {
         });
 
         // ---------- Variables + Properties ----------
-        egui::SidePanel::right("vars").default_width(280.0).frame(egui::Frame::NONE.fill(pl.chrome).inner_margin(12).stroke(egui::Stroke::new(1.0, pl.line))).show(ctx, |ui| {
+        egui::SidePanel::right("vars").default_width(280.0).frame(egui::Frame::NONE.fill(pl.chrome).inner_margin(12).stroke(egui::Stroke::new(1.0_f32, pl.line))).show(ctx, |ui| {
             ui.label(RichText::new("Variables").font(bold(TYPE_CARD)));
             ui.add(egui::TextEdit::singleline(&mut self.var_filter).hint_text("🔍 Filter variables here"));
             ui.separator();
@@ -710,7 +706,7 @@ fn draw_graph(ui: &mut egui::Ui, g: &Graph) {
     };
     let tx = |x: f64| plot.left() + ((x - xr.0) / (xr.1 - xr.0)) as f32 * plot.width();
     let ty = |y: f64| plot.bottom() - ((y - yr.0) / (yr.1 - yr.0)) as f32 * plot.height();
-    let grid = egui::Stroke::new(1.0, Color32::from_rgb(225, 230, 232));
+    let grid = egui::Stroke::new(1.0_f32, Color32::from_rgb(225, 230, 232));
     let font = FontId::proportional(TYPE_TINY);
     for i in 0..=5 {
         let yv = yr.0 + (yr.1 - yr.0) * i as f64 / 5.0;
@@ -723,47 +719,17 @@ fn draw_graph(ui: &mut egui::Ui, g: &Graph) {
         Graph::Hist { bins, .. } => for b in bins {
             let r = egui::Rect::from_min_max(egui::pos2(tx(b.0), ty(b.2)), egui::pos2(tx(b.1), ty(0.0)));
             p.rect_filled(r, 0.0, Color32::from_rgb(26, 71, 111));
-            p.rect_stroke(r, 0.0, egui::Stroke::new(1.0, Color32::WHITE), egui::StrokeKind::Inside);
+            p.rect_stroke(r, 0.0, egui::Stroke::new(1.0_f32, Color32::WHITE), egui::StrokeKind::Inside);
         },
         Graph::Scatter { pts, fit, .. } => {
             for q in pts { p.circle_filled(egui::pos2(tx(q[0]), ty(q[1])), 3.0, Color32::from_rgb(26, 71, 111)); }
             if let Some((a, b)) = fit {
-                p.line_segment([egui::pos2(tx(xr.0), ty(a + b * xr.0)), egui::pos2(tx(xr.1), ty(a + b * xr.1))], egui::Stroke::new(2.0, Color32::from_rgb(144, 53, 59)));
+                p.line_segment([egui::pos2(tx(xr.0), ty(a + b * xr.0)), egui::pos2(tx(xr.1), ty(a + b * xr.1))], egui::Stroke::new(2.0_f32, Color32::from_rgb(144, 53, 59)));
             }
         }
     }
     p.text(egui::pos2(plot.center().x, rect.bottom() - 6.0), egui::Align2::CENTER_BOTTOM, xl, FontId::proportional(TYPE_LABEL), Color32::BLACK);
     p.text(egui::pos2(rect.left() + 4.0, plot.top() - 4.0), egui::Align2::LEFT_BOTTOM, yl, FontId::proportional(TYPE_LABEL), Color32::from_rgb(0x16, 0x59, 0xC4));
-}
-
-/// The original names "Menlo-Regular"/"Monaco" (fixed-pitch, Results) and "Helvetica" in its binary.
-/// Use the system copies when present; otherwise keep egui's built-in Hack / Ubuntu-Light.
-fn install_fonts(ctx: &egui::Context) {
-    let mut fonts = egui::FontDefinitions::default();
-    let mut add = |name: &str, paths: &[&str], fam: egui::FontFamily| {
-        for p in paths {
-            if let Ok(bytes) = std::fs::read(p) {
-                fonts.font_data.insert(name.into(), std::sync::Arc::new(egui::FontData::from_owned(bytes)));
-                fonts.families.entry(fam).or_default().insert(0, name.into());
-                return;
-            }
-        }
-    };
-    let _ = &mut add;
-    // Figtree (interface) and JetBrains Mono (results/code), OFL, see assets/fonts/OFL-*.txt
-    fonts.font_data.insert("figtree".into(), std::sync::Arc::new(egui::FontData::from_static(include_bytes!("../assets/fonts/Figtree-Regular.ttf"))));
-    fonts.font_data.insert("figtree-medium".into(), std::sync::Arc::new(egui::FontData::from_static(include_bytes!("../assets/fonts/Figtree-Medium.ttf"))));
-    fonts.font_data.insert("figtree-semibold".into(), std::sync::Arc::new(egui::FontData::from_static(include_bytes!("../assets/fonts/Figtree-SemiBold.ttf"))));
-    fonts.font_data.insert("jbmono".into(), std::sync::Arc::new(egui::FontData::from_static(include_bytes!("../assets/fonts/JetBrainsMono-Regular.ttf"))));
-    fonts.families.entry(egui::FontFamily::Proportional).or_default().insert(0, "figtree".into());
-    fonts.families.entry(egui::FontFamily::Monospace).or_default().insert(0, "jbmono".into());
-    let rest = fonts.families[&egui::FontFamily::Proportional][1..].to_vec();
-    for (fam, first) in [("bold", "figtree-semibold"), ("medium", "figtree-medium")] {
-        let mut v = vec![first.to_string()];
-        v.extend(rest.iter().cloned());
-        fonts.families.insert(egui::FontFamily::Name(fam.into()), v);
-    }
-    ctx.set_fonts(fonts);
 }
 
 fn nice(v: f64) -> String {
@@ -793,34 +759,10 @@ fn main() -> eframe::Result<()> {
     }
     opts.viewport = vp;
     eframe::run_native("Pelican Stats", opts, Box::new(move |cc| {
-        apply_theme(&cc.egui_ctx);
+        look::fonts(&cc.egui_ctx, true);
         set_theme(&cc.egui_ctx, 1);
-        install_fonts(&cc.egui_ctx);
         Ok(Box::new(App::new(shot)))
     }))
-}
-
-/// Studio Light theme and the fixed type/spacing scales from docs/craft-anything-design.md.
-fn apply_theme(ctx: &egui::Context) {
-    ctx.set_visuals_of(egui::Theme::Light, studio(false));
-    ctx.set_visuals_of(egui::Theme::Dark, studio(true));
-    ctx.all_styles_mut(|st| {
-        use egui::FontFamily::{Monospace, Proportional};
-        st.text_styles = [
-            (TextStyle::Heading, FontId::new(TYPE_SECTION, egui::FontFamily::Name("bold".into()))),
-            (TextStyle::Body, FontId::new(TYPE_BODY, Proportional)),
-            (TextStyle::Button, FontId::new(TYPE_BODY, Proportional)),
-            (TextStyle::Small, FontId::new(TYPE_SMALL, Proportional)),
-            (TextStyle::Monospace, FontId::new(TYPE_CODE, Monospace)),
-        ].into();
-        st.spacing.item_spacing = egui::vec2(8.0, 8.0);
-        st.spacing.button_padding = egui::vec2(12.0, 5.0);
-        st.spacing.interact_size.y = CONTROL_HEIGHT;
-        st.spacing.combo_width = 120.0;
-        st.spacing.menu_margin = egui::Margin::same(6);
-        st.interaction.selectable_labels = false;
-        st.animation_time = 0.1;
-    });
 }
 
 const LOGO_PNG: &[u8] = include_bytes!("../assets/logo/pelican-stats.png");
@@ -833,64 +775,9 @@ fn logo_rgba() -> Option<(u32, u32, Vec<u8>)> {
 /// Room for the macOS traffic lights plus one 8-point spacing step before the logo.
 const BAR_INSET: f32 = if cfg!(target_os = "macos") { 84.0 } else { 12.0 };
 
-#[derive(Clone, Copy, PartialEq)]
-enum Glyph { Auto, Sun, Moon, Gear }
-
-/// Line icons drawn with the painter, so they look the same everywhere.
-fn glyph(p: &egui::Painter, c: egui::Pos2, g: Glyph, ink: Color32, bg: Color32, k: f32) {
-    let st = egui::Stroke::new(1.5, ink);
-    match g {
-        Glyph::Auto => {
-            p.circle_stroke(c, 7.0 * k, st);
-            let pts: Vec<egui::Pos2> = (0..=16).map(|i| { let a = std::f32::consts::FRAC_PI_2 + std::f32::consts::PI * i as f32 / 16.0; c + egui::vec2(a.cos(), -a.sin()) * 7.0 * k }).collect();
-            p.add(egui::Shape::convex_polygon(pts, ink, egui::Stroke::NONE));
-        }
-        Glyph::Sun => {
-            p.circle_stroke(c, 4.0 * k, st);
-            for i in 0..8 { let a = i as f32 * std::f32::consts::FRAC_PI_4; let d = egui::vec2(a.cos(), a.sin()); p.line_segment([c + d * 6.5 * k, c + d * 8.5 * k], st); }
-        }
-        Glyph::Moon => {
-            p.circle_filled(c, 7.0 * k, ink);
-            p.circle_filled(c + egui::vec2(3.5 * k, -2.5 * k), 6.0 * k, bg);
-        }
-        Glyph::Gear => {
-            for i in 0..8 { let a = i as f32 * std::f32::consts::FRAC_PI_4; let d = egui::vec2(a.cos(), a.sin()); p.line_segment([c + d * 5.5 * k, c + d * 8.5 * k], egui::Stroke::new(2.5 * k, ink)); }
-            p.circle_filled(c, 6.0 * k, bg);
-            p.circle_stroke(c, 6.0 * k, st);
-            p.circle_stroke(c, 2.5 * k, st);
-        }
-    }
-}
-
-fn icon_button(ui: &mut egui::Ui, g: Glyph, tip: &str, on: bool, pl: Pal) -> egui::Response {
-    let (r, resp) = ui.allocate_exact_size(egui::vec2(TITLE_CONTROL_HEIGHT, TITLE_CONTROL_HEIGHT), egui::Sense::click());
-    let bg = if on { pl.hover } else if resp.hovered() { pl.hover } else { pl.chrome };
-    if bg != pl.chrome { ui.painter().rect_filled(r, 7.0, bg); }
-    glyph(ui.painter(), r.center(), g, pl.cmd, bg, 1.0);
-    resp.on_hover_text(tip)
-}
-
-/// Auto · Light · Dark, as in pelican-down. Returns true when the choice changed.
-fn theme_toggle(ui: &mut egui::Ui, v: &mut u8, pl: Pal) -> bool {
-    let mut ch = false;
-    egui::Frame::NONE.fill(pl.chrome).stroke(egui::Stroke::new(1.0, pl.line)).corner_radius(8).inner_margin(egui::Margin::same(1)).show(ui, |ui| {
-        ui.allocate_ui_with_layout(egui::vec2(TITLE_CONTROL_HEIGHT * 3.0, TITLE_CONTROL_HEIGHT), egui::Layout::left_to_right(egui::Align::Center), |ui| {
-            ui.spacing_mut().item_spacing.x = 0.0;
-            for (k, g, t) in [(0u8, Glyph::Auto, "Theme: follow the system"), (1, Glyph::Sun, "Theme: light"), (2, Glyph::Moon, "Theme: dark")] {
-                let on = *v == k;
-                let (r, resp) = ui.allocate_exact_size(egui::vec2(TITLE_CONTROL_HEIGHT, TITLE_CONTROL_HEIGHT), egui::Sense::click());
-                let bg = if on { pl.card } else if resp.hovered() { pl.hover } else { pl.chrome };
-                if on { ui.painter().rect(r, 7.0, bg, egui::Stroke::new(1.0, pl.line), egui::StrokeKind::Inside); } else if resp.hovered() { ui.painter().rect_filled(r, 7.0, bg); }
-                glyph(ui.painter(), r.center(), g, if on { pl.cmd } else { pl.quiet }, bg, 0.75);
-                if resp.on_hover_text(t).clicked() && !on { *v = k; ch = true; }
-            }
-        });
-    });
-    ch
-}
-
+/// Theme (0 system, 1 light, 2 dark) and the suite type scale, from look.rs.
 fn set_theme(ctx: &egui::Context, v: u8) {
-    ctx.set_theme(match v { 0 => egui::ThemePreference::System, 2 => egui::ThemePreference::Dark, _ => egui::ThemePreference::Light });
+    look::theme(ctx, v, TYPE_BODY);
 }
 
 // ---------- dialog kit (docs/DESIGN.md §5): one look for every dialog ----------
@@ -909,7 +796,7 @@ fn dialog_frame(ui: &mut egui::Ui, pl: Pal, size: egui::Vec2, title: &str, body:
     const STRIP: f32 = 30.0;
     const FOOTER: f32 = 52.0;
     let mut close = false;
-    egui::Frame::NONE.fill(pl.card).stroke(egui::Stroke::new(1.0, pl.line)).corner_radius(8).shadow(ui.style().visuals.window_shadow).show(ui, |ui| {
+    egui::Frame::NONE.fill(pl.card).stroke(egui::Stroke::new(1.0_f32, pl.line)).corner_radius(8).shadow(ui.style().visuals.window_shadow).show(ui, |ui| {
         ui.set_min_size(size);
         ui.set_max_size(size);
         ui.vertical(|ui| {
@@ -917,7 +804,7 @@ fn dialog_frame(ui: &mut egui::Ui, pl: Pal, size: egui::Vec2, title: &str, body:
         let (strip, _) = ui.allocate_exact_size(egui::vec2(size.x, STRIP), egui::Sense::hover());
         ui.painter().rect_filled(strip, egui::CornerRadius { nw: 8, ne: 8, sw: 0, se: 0 }, pl.chrome);
         ui.painter().text(strip.center(), egui::Align2::CENTER_CENTER, title, bold(TYPE_BODY), pl.txt);
-        ui.painter().hline(strip.x_range(), strip.bottom(), egui::Stroke::new(1.0, pl.separator));
+        ui.painter().hline(strip.x_range(), strip.bottom(), egui::Stroke::new(1.0_f32, pl.separator));
         body(ui, size.y - STRIP - FOOTER);
         ui.allocate_ui_with_layout(egui::vec2(size.x, FOOTER), egui::Layout::right_to_left(egui::Align::Center), |ui| {
             ui.add_space(16.0);
@@ -945,7 +832,7 @@ fn page_title(ui: &mut egui::Ui, pl: Pal, title: &str) {
 
 /// A titled group card: small quiet heading inside, then rows.
 fn group(ui: &mut egui::Ui, pl: Pal, title: &str, content: impl FnOnce(&mut egui::Ui)) {
-    egui::Frame::NONE.fill(pl.card).stroke(egui::Stroke::new(1.0, pl.line)).corner_radius(12).inner_margin(egui::Margin::symmetric(14, 12)).show(ui, |ui| {
+    egui::Frame::NONE.fill(pl.card).stroke(egui::Stroke::new(1.0_f32, pl.line)).corner_radius(12).inner_margin(egui::Margin::symmetric(14, 12)).show(ui, |ui| {
         ui.vertical(|ui| {
             ui.set_width(ui.available_width());
             ui.spacing_mut().item_spacing.y = 4.0;
@@ -961,47 +848,6 @@ fn row(ui: &mut egui::Ui, pl: Pal, label: &str, controls: impl FnOnce(&mut egui:
         ui.label(RichText::new(label).size(TYPE_BODY).color(pl.txt));
         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), controls);
     });
-}
-
-fn studio(dark: bool) -> egui::Visuals {
-    // Same mapping as pelican-down's look::theme: page, side, card, line, ink, quiet, sel, hover.
-    let h = |x: u32| Color32::from_rgb((x >> 16) as u8, (x >> 8) as u8, x as u8);
-    let (page, card, line, ink, sel, hover, accent, bubble, warn, bad) = if dark {
-        (h(0x121316), h(0x1B1C1F), h(0x343436), h(0xF2F1EE), h(0x333437), h(0x2A2B2E), h(0x74AAFF), h(0x1D2F4F), h(0xE0A23A), h(0xFF6259))
-    } else {
-        (h(0xF2F1EE), h(0xFAF9F7), h(0xCECDCB), h(0x101014), h(0xDBDAD8), h(0xE4E4E1), h(0x1659C4), h(0xDFE8F9), h(0x9A6700), h(0xB3261E))
-    };
-    let st = |c| egui::Stroke::new(1.0, c);
-    let mut v = if dark { egui::Visuals::dark() } else { egui::Visuals::light() };
-    v.panel_fill = page;
-    v.window_fill = page;
-    v.extreme_bg_color = card;
-    v.faint_bg_color = card;
-    v.code_bg_color = card;
-    v.window_stroke = st(line);
-    v.window_corner_radius = egui::CornerRadius::same(8);
-    v.menu_corner_radius = egui::CornerRadius::same(8);
-    v.selection.bg_fill = bubble;
-    v.selection.stroke = st(accent);
-    v.hyperlink_color = accent;
-    v.warn_fg_color = warn;
-    v.error_fg_color = bad;
-    v.popup_shadow = egui::epaint::Shadow { offset: [0, 4], blur: 16, spread: 0, color: Color32::from_black_alpha(if dark { 120 } else { 20 }) };
-    v.window_shadow = v.popup_shadow;
-    let w = &mut v.widgets;
-    w.noninteractive.fg_stroke = st(ink);
-    w.noninteractive.bg_stroke = st(line);
-    w.noninteractive.weak_bg_fill = page;
-    w.noninteractive.bg_fill = page;
-    for (s, fill, edge) in [(&mut w.inactive, card, line), (&mut w.hovered, hover, line.lerp_to_gamma(ink, 0.35)), (&mut w.active, sel, ink), (&mut w.open, hover, line)] {
-        s.weak_bg_fill = fill;
-        s.bg_fill = fill;
-        s.bg_stroke = st(edge);
-        s.fg_stroke = st(ink);
-        s.corner_radius = egui::CornerRadius::same(6);
-        s.expansion = 0.0;
-    }
-    v
 }
 
 /// The blue that fills the one main button (white text on it), same in light and dark.
