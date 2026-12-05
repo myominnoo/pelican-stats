@@ -1,7 +1,7 @@
 # Pelican Stats — Implementation tasks (tracker)
 
 Source: `docs/PLAN.md` (sections 6 and 7 are the decisions). Design: `docs/DESIGN.md`.
-Status: A1–A9, S1–S10, A10 done (2026-12-05). Next: A11, after the owner says "proceed".
+Status: A1–A9, Phase A and Phase S done (2026-12-05). Next: B1, after the owner says "proceed".
 
 ## Rules
 1. Do one task at a time. Do the tasks in the given order.
@@ -30,7 +30,7 @@ Pin: R 4.6.1 (owner decision 2026-12-05). SHA-256 values computed from the CRAN 
 | A8 | [x] | F | Start the private R with `--vanilla`, a private library and no user profile. Print the R version. | `src/rbridge.rs`, `src/main.rs` | `cargo test rbridge::tests::hello -- --ignored` (needs R) |
 | A9 | [x] | F | Show a first-start screen: R status, "Install", "Install from file", progress bar. | `src/setup_ui.rs`, `src/main.rs` | `cargo run -- --screenshot shots/setup.png` |
 | A10 | [x] | F | Add licence notices for R (GPL) to the app package. | `packaging/NOTICES.md`, `packaging/macos.sh` | `test -s packaging/NOTICES.md` |
-| A11 | [ ] | F | Make the build give two installers: "Full" (R installer inside) and "Download" (a macOS installer package that downloads and checks the pinned R during installation). | `packaging/macos.sh`, `packaging/postinstall` | `sh packaging/macos.sh --both && ls target/release/*.pkg` |
+| A11 | [x] | F | Make the build give two installers: "Full" (R installer inside) and "Download" (a macOS installer package that downloads and checks the pinned R during installation). | `packaging/macos.sh`, `packaging/postinstall` | `sh packaging/macos.sh --both && ls target/release/*.pkg` |
 
 ## Phase S — Pelican suite look (source of truth: Pelican Down, screenshot 2026-12-05)
 Gaps found (Pelican Down → Pelican Stats today):
@@ -133,4 +133,4 @@ Rule for E3 onward: when a result cannot be the same by design (random numbers, 
 Plan only. Do not divide into tasks until the owner asks.
 
 ## Next action
-Do task A11 only. Then stop and wait for "proceed".
+Do task B1 only. Then stop and wait for "proceed".

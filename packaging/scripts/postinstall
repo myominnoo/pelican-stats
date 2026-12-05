@@ -1,0 +1,20 @@
+#!/bin/sh
+# "Download" installer (task A11): after the app is installed, fetch the pinned R installer into
+# the app (Contents/Resources/runtime/), check its SHA-256, and keep it only when it matches.
+# At first start the app finds it there and installs R privately, with no further download.
+# If this fails (no internet), the app offers Install R / Install from file in Settings → Runtime.
+APP="$2/Pelican Stats.app"
+PIN="$APP/Contents/Resources/r-version.json"
+[ -f "$PIN" ] || exit 0
+ARCH=$(uname -m); KEY=macos-aarch64; [ "$ARCH" = "x86_64" ] && KEY=macos-x86_64
+LINE=$(tr -d '\n' < "$PIN" | sed -n "s/.*\"$KEY\": *{ *\"url\": *\"\([^\"]*\)\", *\"sha256\": *\"\([0-9a-f]*\)\".*/\1 \2/p")
+URL=${LINE% *}; SUM=${LINE#* }
+[ -n "$URL" ] || exit 0
+DEST="$APP/Contents/Resources/runtime/$(basename "$URL")"
+mkdir -p "$(dirname "$DEST")"
+if curl -fsSL --retry 3 -o "$DEST.part" "$URL" && [ "$(shasum -a 256 "$DEST.part" | cut -d' ' -f1)" = "$SUM" ]; then
+  mv "$DEST.part" "$DEST"
+else
+  rm -f "$DEST.part"
+fi
+exit 0
