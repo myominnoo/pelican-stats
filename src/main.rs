@@ -411,10 +411,11 @@ impl eframe::App for App {
         });
 
         // ---------- Review (history) ----------
-        egui::SidePanel::left("review").default_width(210.0).frame(egui::Frame::NONE.fill(pl.chrome).inner_margin(12).stroke(egui::Stroke::new(1.0_f32, pl.line))).show(ctx, |ui| {
-            ui.label(RichText::new("History").font(bold(TYPE_CARD)));
-            ui.separator();
+        egui::SidePanel::left("review").default_width(220.0).resizable(true).show_separator_line(false).frame(egui::Frame::NONE.fill(look::of(ctx.style().visuals.dark_mode).page).inner_margin(egui::Margin { left: 8, right: 8, top: 0, bottom: 8 })).show(ctx, |ui| {
             let mut run = None;
+            look::card(ui, |ui| {
+            ui.set_min_height(ui.available_height() - 24.0);
+            look::caption(ui, "History");
             egui::ScrollArea::vertical().stick_to_bottom(true).show(ui, |ui| {
                 for (i, (c, ok)) in self.history.iter().enumerate() {
                     let t = RichText::new(format!("{:>3}  {c}", i + 1)).monospace().color(if *ok { pl.txt } else { pl.err });
@@ -422,18 +423,19 @@ impl eframe::App for App {
                     if r.double_clicked() { run = Some(c.clone()); } else if r.clicked() { self.input = c.clone(); }
                 }
             });
+            });
             if let Some(c) = run { self.submit(c); }
         });
 
         // ---------- Variables + Properties ----------
-        egui::SidePanel::right("vars").default_width(280.0).frame(egui::Frame::NONE.fill(pl.chrome).inner_margin(12).stroke(egui::Stroke::new(1.0_f32, pl.line))).show(ctx, |ui| {
-            ui.label(RichText::new("Variables").font(bold(TYPE_CARD)));
-            ui.add(egui::TextEdit::singleline(&mut self.var_filter).hint_text("🔍 Filter variables here"));
-            ui.separator();
-            let avail = ui.available_height();
-            let ds = &self.interp.ds;
+        egui::SidePanel::right("vars").default_width(290.0).resizable(true).show_separator_line(false).frame(egui::Frame::NONE.fill(look::of(ctx.style().visuals.dark_mode).page).inner_margin(egui::Margin { left: 8, right: 8, top: 0, bottom: 8 })).show(ctx, |ui| {
             let mut add = None;
-            egui::ScrollArea::vertical().id_salt("vl").max_height(avail * 0.55).show(ui, |ui| {
+            look::card(ui, |ui| {
+            look::caption(ui, "Variables");
+            ui.add(egui::TextEdit::singleline(&mut self.var_filter).hint_text("🔍 Filter variables here"));
+            let avail = ui.ctx().screen_rect().height();
+            let ds = &self.interp.ds;
+            egui::ScrollArea::vertical().id_salt("vl").max_height(avail * 0.4).show(ui, |ui| {
                 egui::Grid::new("vg").striped(true).num_columns(2).min_col_width(70.0).show(ui, |ui| {
                     ui.label(RichText::new("Name").font(bold(TYPE_SMALL)));
                     ui.label(RichText::new("Label").font(bold(TYPE_SMALL)));
@@ -448,10 +450,12 @@ impl eframe::App for App {
                     }
                 });
             });
+            });
             if let Some(n) = add { if !self.input.is_empty() && !self.input.ends_with(' ') { self.input.push(' '); } self.input.push_str(&n); self.input.push(' '); self.focus_cmd = true; }
-            ui.separator();
-            ui.label(RichText::new("Properties").font(bold(TYPE_CARD)));
-            ui.separator();
+            ui.add_space(8.0);
+            look::card(ui, |ui| {
+            ui.set_min_height(ui.available_height() - 24.0);
+            look::caption(ui, "Properties");
             egui::Grid::new("props").num_columns(2).show(ui, |ui| {
                 let ds = &self.interp.ds;
                 ui.label(RichText::new("Variable").font(bold(TYPE_SMALL))); ui.end_row();
@@ -465,10 +469,13 @@ impl eframe::App for App {
                     ui.label(k); ui.label(commands::short(&val, 30)); ui.end_row();
                 }
             });
+            });
         });
 
         // ---------- Results ----------
-        egui::CentralPanel::default().frame(egui::Frame::NONE.fill(pal(ctx).res_bg).inner_margin(8)).show(ctx, |ui| {
+        egui::CentralPanel::default().frame(egui::Frame::NONE.fill(look::of(ctx.style().visuals.dark_mode).page).inner_margin(egui::Margin { left: 0, right: 0, top: 0, bottom: 8 })).show(ctx, |ui| {
+            egui::Frame::NONE.fill(pl.card).stroke(egui::Stroke::new(1.0_f32, pl.line)).corner_radius(12).inner_margin(egui::Margin::symmetric(14, 12)).show(ui, |ui| {
+            ui.set_min_size(ui.available_size());
             egui::ScrollArea::both().auto_shrink([false, false]).stick_to_bottom(true).show(ui, |ui| {
                 let font = FontId::monospace(self.text_size);
                 for (k, l) in &self.log {
@@ -477,6 +484,7 @@ impl eframe::App for App {
                     if *k == Kind::Cmd { t = t.strong(); }
                     ui.add(egui::Label::new(t).wrap_mode(egui::TextWrapMode::Extend));
                 }
+            });
             });
         });
 
