@@ -202,7 +202,7 @@ impl eframe::App for App {
         self.poll_ai(ctx);
         if let Some(path) = self.screenshot.clone() {
             ctx.request_repaint();
-            if self.frame == 120 { ctx.send_viewport_cmd(egui::ViewportCommand::Screenshot); }
+            if self.frame == 120 { ctx.send_viewport_cmd(egui::ViewportCommand::Screenshot(Default::default())); }
             let shot = ctx.input(|i| i.events.iter().find_map(|e| if let egui::Event::Screenshot { image, .. } = e { Some(image.clone()) } else { None }));
             if let Some(img) = shot {
                 let [w, h] = img.size;
@@ -218,7 +218,7 @@ impl eframe::App for App {
         let title_dark = ctx.style().visuals.dark_mode;
         let title_pl = palette(title_dark);
         egui::TopBottomPanel::top("title").exact_height(TITLE_BAR_HEIGHT)
-            .frame(egui::Frame::none().fill(title_pl.chrome).stroke(egui::Stroke::new(1.0, title_pl.separator)))
+            .frame(egui::Frame::NONE.fill(title_pl.chrome).stroke(egui::Stroke::new(1.0, title_pl.separator)))
             .show(ctx, |ui| {
             *ui.visuals_mut() = studio(title_dark);
             ui.style_mut().text_styles.insert(TextStyle::Body, FontId::new(TYPE_BODY, egui::FontFamily::Proportional));
@@ -235,7 +235,7 @@ impl eframe::App for App {
                     }
                 }
                 if let Some(t) = &self.logo {
-                    ui.add(egui::Image::new(t).fit_to_exact_size(egui::vec2(22.0, 22.0)).rounding(4.0));
+                    ui.add(egui::Image::new(t).fit_to_exact_size(egui::vec2(22.0, 22.0)).corner_radius(4));
                 }
                 ui.label(RichText::new("Pelican Stats").font(bold(TYPE_CARD)).color(title_pl.cmd));
                 ui.spacing_mut().item_spacing.x = 8.0;
@@ -275,7 +275,7 @@ impl eframe::App for App {
                     ui.separator();
                     if icon_button(ui, Glyph::Gear, "Settings", self.show_settings, title_pl).clicked() { self.show_settings = !self.show_settings; }
                     ui.separator();
-                    egui::Frame::none().fill(title_pl.card).stroke(egui::Stroke::new(1.0, title_pl.line)).rounding(4.0).show(ui, |ui| {
+                    egui::Frame::NONE.fill(title_pl.card).stroke(egui::Stroke::new(1.0, title_pl.line)).corner_radius(4).show(ui, |ui| {
                         ui.horizontal(|ui| {
                             ui.spacing_mut().item_spacing.x = 0.0;
                             ui.selectable_value(&mut self.ai_mode, false, "Command");
@@ -329,7 +329,7 @@ impl eframe::App for App {
                 ui.horizontal_top(|ui| {
                     ui.spacing_mut().item_spacing = egui::vec2(0.0, 0.0);
                     // Sidebar: chrome fill, compact rows, icon + label, selected row filled.
-                    egui::Frame::none().fill(pl.chrome).inner_margin(egui::Margin::symmetric(8.0, 10.0)).show(ui, |ui| {
+                    egui::Frame::NONE.fill(pl.chrome).inner_margin(egui::Margin::symmetric(8, 10)).show(ui, |ui| {
                         ui.vertical(|ui| {
                             ui.set_width(160.0);
                             ui.set_height(body_h - 20.0);
@@ -340,7 +340,7 @@ impl eframe::App for App {
                         });
                     });
                     egui::ScrollArea::vertical().id_salt("settings-content").auto_shrink([false, false]).max_height(body_h).show(ui, |ui| {
-                      egui::Frame::none().inner_margin(egui::Margin::symmetric(16.0, 14.0)).show(ui, |ui| { ui.vertical(|ui| {
+                      egui::Frame::NONE.inner_margin(egui::Margin::symmetric(16, 14)).show(ui, |ui| { ui.vertical(|ui| {
                         ui.set_width(size.x - 160.0 - 16.0 - 32.0 - 12.0);
                         ui.spacing_mut().item_spacing = egui::vec2(8.0, 8.0);
                         match self.settings_section {
@@ -430,7 +430,7 @@ impl eframe::App for App {
                     let col = if ok { pal(ui.ctx()).success } else { pal(ui.ctx()).quiet };
                     let r = ui.add(egui::Button::new(RichText::new(text).size(TYPE_SMALL).color(col)).frame(false).min_size(egui::vec2(0.0, 18.0)))
                         .on_hover_cursor(egui::CursorIcon::PointingHand).on_hover_text(tip);
-                    if r.hovered() { ui.painter().rect_stroke(r.rect, 4.0, egui::Stroke::new(1.0, pal(ui.ctx()).line)); }
+                    if r.hovered() { ui.painter().rect_stroke(r.rect, 4.0, egui::Stroke::new(1.0, pal(ui.ctx()).line), egui::StrokeKind::Inside); }
                     if r.clicked() { self.settings_section = 2; self.show_settings = true; }
                 });
             });
@@ -446,7 +446,7 @@ impl eframe::App for App {
                     ui.label(RichText::new(&self.ai_status).size(TYPE_SMALL).color(if self.ai_result.is_some() { pl.accent } else { pl.quiet }));
                 }
             });
-            egui::Frame::none().fill(pl.card).stroke(egui::Stroke::new(1.0, pl.line)).rounding(8.0).inner_margin(egui::Margin::symmetric(12.0, 8.0)).show(ui, |ui| {
+            egui::Frame::NONE.fill(pl.card).stroke(egui::Stroke::new(1.0, pl.line)).corner_radius(8).inner_margin(egui::Margin::symmetric(12, 8)).show(ui, |ui| {
                 if self.ai_mode {
                     let busy = self.ai_result.is_some();
                     let response = ui.add_enabled(!busy, egui::TextEdit::multiline(&mut self.ai_prompt).desired_rows(2).desired_width(f32::INFINITY).hint_text("Ask for a Stata command or R function…"));
@@ -497,7 +497,7 @@ impl eframe::App for App {
         });
 
         // ---------- Review (history) ----------
-        egui::SidePanel::left("review").default_width(210.0).frame(egui::Frame::none().fill(pl.chrome).inner_margin(12.0).stroke(egui::Stroke::new(1.0, pl.line))).show(ctx, |ui| {
+        egui::SidePanel::left("review").default_width(210.0).frame(egui::Frame::NONE.fill(pl.chrome).inner_margin(12).stroke(egui::Stroke::new(1.0, pl.line))).show(ctx, |ui| {
             ui.label(RichText::new("History").font(bold(TYPE_CARD)));
             ui.separator();
             let mut run = None;
@@ -512,7 +512,7 @@ impl eframe::App for App {
         });
 
         // ---------- Variables + Properties ----------
-        egui::SidePanel::right("vars").default_width(280.0).frame(egui::Frame::none().fill(pl.chrome).inner_margin(12.0).stroke(egui::Stroke::new(1.0, pl.line))).show(ctx, |ui| {
+        egui::SidePanel::right("vars").default_width(280.0).frame(egui::Frame::NONE.fill(pl.chrome).inner_margin(12).stroke(egui::Stroke::new(1.0, pl.line))).show(ctx, |ui| {
             ui.label(RichText::new("Variables").font(bold(TYPE_CARD)));
             ui.add(egui::TextEdit::singleline(&mut self.var_filter).hint_text("🔍 Filter variables here"));
             ui.separator();
@@ -554,7 +554,7 @@ impl eframe::App for App {
         });
 
         // ---------- Results ----------
-        egui::CentralPanel::default().frame(egui::Frame::none().fill(pal(ctx).res_bg).inner_margin(8.0)).show(ctx, |ui| {
+        egui::CentralPanel::default().frame(egui::Frame::NONE.fill(pal(ctx).res_bg).inner_margin(8)).show(ctx, |ui| {
             egui::ScrollArea::both().auto_shrink([false, false]).stick_to_bottom(true).show(ui, |ui| {
                 let font = FontId::monospace(self.text_size);
                 for (k, l) in &self.log {
@@ -722,7 +722,7 @@ fn draw_graph(ui: &mut egui::Ui, g: &Graph) {
         Graph::Hist { bins, .. } => for b in bins {
             let r = egui::Rect::from_min_max(egui::pos2(tx(b.0), ty(b.2)), egui::pos2(tx(b.1), ty(0.0)));
             p.rect_filled(r, 0.0, Color32::from_rgb(26, 71, 111));
-            p.rect_stroke(r, 0.0, egui::Stroke::new(1.0, Color32::WHITE));
+            p.rect_stroke(r, 0.0, egui::Stroke::new(1.0, Color32::WHITE), egui::StrokeKind::Inside);
         },
         Graph::Scatter { pts, fit, .. } => {
             for q in pts { p.circle_filled(egui::pos2(tx(q[0]), ty(q[1])), 3.0, Color32::from_rgb(26, 71, 111)); }
@@ -742,7 +742,7 @@ fn install_fonts(ctx: &egui::Context) {
     let mut add = |name: &str, paths: &[&str], fam: egui::FontFamily| {
         for p in paths {
             if let Ok(bytes) = std::fs::read(p) {
-                fonts.font_data.insert(name.into(), egui::FontData::from_owned(bytes));
+                fonts.font_data.insert(name.into(), std::sync::Arc::new(egui::FontData::from_owned(bytes)));
                 fonts.families.entry(fam).or_default().insert(0, name.into());
                 return;
             }
@@ -750,10 +750,10 @@ fn install_fonts(ctx: &egui::Context) {
     };
     let _ = &mut add;
     // Figtree (interface) and JetBrains Mono (results/code), OFL, see assets/fonts/OFL-*.txt
-    fonts.font_data.insert("figtree".into(), egui::FontData::from_static(include_bytes!("../assets/fonts/Figtree-Regular.ttf")));
-    fonts.font_data.insert("figtree-medium".into(), egui::FontData::from_static(include_bytes!("../assets/fonts/Figtree-Medium.ttf")));
-    fonts.font_data.insert("figtree-semibold".into(), egui::FontData::from_static(include_bytes!("../assets/fonts/Figtree-SemiBold.ttf")));
-    fonts.font_data.insert("jbmono".into(), egui::FontData::from_static(include_bytes!("../assets/fonts/JetBrainsMono-Regular.ttf")));
+    fonts.font_data.insert("figtree".into(), std::sync::Arc::new(egui::FontData::from_static(include_bytes!("../assets/fonts/Figtree-Regular.ttf"))));
+    fonts.font_data.insert("figtree-medium".into(), std::sync::Arc::new(egui::FontData::from_static(include_bytes!("../assets/fonts/Figtree-Medium.ttf"))));
+    fonts.font_data.insert("figtree-semibold".into(), std::sync::Arc::new(egui::FontData::from_static(include_bytes!("../assets/fonts/Figtree-SemiBold.ttf"))));
+    fonts.font_data.insert("jbmono".into(), std::sync::Arc::new(egui::FontData::from_static(include_bytes!("../assets/fonts/JetBrainsMono-Regular.ttf"))));
     fonts.families.entry(egui::FontFamily::Proportional).or_default().insert(0, "figtree".into());
     fonts.families.entry(egui::FontFamily::Monospace).or_default().insert(0, "jbmono".into());
     let rest = fonts.families[&egui::FontFamily::Proportional][1..].to_vec();
@@ -816,7 +816,7 @@ fn apply_theme(ctx: &egui::Context) {
         st.spacing.button_padding = egui::vec2(12.0, 5.0);
         st.spacing.interact_size.y = CONTROL_HEIGHT;
         st.spacing.combo_width = 120.0;
-        st.spacing.menu_margin = egui::Margin::same(6.0);
+        st.spacing.menu_margin = egui::Margin::same(6);
         st.interaction.selectable_labels = false;
         st.animation_time = 0.1;
     });
@@ -872,14 +872,14 @@ fn icon_button(ui: &mut egui::Ui, g: Glyph, tip: &str, on: bool, pl: Pal) -> egu
 /// Auto · Light · Dark, as in pelican-down. Returns true when the choice changed.
 fn theme_toggle(ui: &mut egui::Ui, v: &mut u8, pl: Pal) -> bool {
     let mut ch = false;
-    egui::Frame::none().fill(pl.chrome).stroke(egui::Stroke::new(1.0, pl.line)).rounding(8.0).inner_margin(egui::Margin::same(1.0)).show(ui, |ui| {
+    egui::Frame::NONE.fill(pl.chrome).stroke(egui::Stroke::new(1.0, pl.line)).corner_radius(8).inner_margin(egui::Margin::same(1)).show(ui, |ui| {
         ui.allocate_ui_with_layout(egui::vec2(TITLE_CONTROL_HEIGHT * 3.0, TITLE_CONTROL_HEIGHT), egui::Layout::left_to_right(egui::Align::Center), |ui| {
             ui.spacing_mut().item_spacing.x = 0.0;
             for (k, g, t) in [(0u8, Glyph::Auto, "Theme: follow the system"), (1, Glyph::Sun, "Theme: light"), (2, Glyph::Moon, "Theme: dark")] {
                 let on = *v == k;
                 let (r, resp) = ui.allocate_exact_size(egui::vec2(TITLE_CONTROL_HEIGHT, TITLE_CONTROL_HEIGHT), egui::Sense::click());
                 let bg = if on { pl.card } else if resp.hovered() { pl.hover } else { pl.chrome };
-                if on { ui.painter().rect(r, 7.0, bg, egui::Stroke::new(1.0, pl.line)); } else if resp.hovered() { ui.painter().rect_filled(r, 7.0, bg); }
+                if on { ui.painter().rect(r, 7.0, bg, egui::Stroke::new(1.0, pl.line), egui::StrokeKind::Inside); } else if resp.hovered() { ui.painter().rect_filled(r, 7.0, bg); }
                 glyph(ui.painter(), r.center(), g, if on { pl.cmd } else { pl.quiet }, bg, 0.75);
                 if resp.on_hover_text(t).clicked() && !on { *v = k; ch = true; }
             }
@@ -908,13 +908,13 @@ fn dialog_frame(ui: &mut egui::Ui, pl: Pal, size: egui::Vec2, title: &str, body:
     const STRIP: f32 = 30.0;
     const FOOTER: f32 = 52.0;
     let mut close = false;
-    egui::Frame::none().fill(pl.card).stroke(egui::Stroke::new(1.0, pl.line)).rounding(8.0).shadow(ui.style().visuals.window_shadow).show(ui, |ui| {
+    egui::Frame::NONE.fill(pl.card).stroke(egui::Stroke::new(1.0, pl.line)).corner_radius(8).shadow(ui.style().visuals.window_shadow).show(ui, |ui| {
         ui.set_min_size(size);
         ui.set_max_size(size);
         ui.vertical(|ui| {
         ui.spacing_mut().item_spacing = egui::vec2(0.0, 0.0);
         let (strip, _) = ui.allocate_exact_size(egui::vec2(size.x, STRIP), egui::Sense::hover());
-        ui.painter().rect_filled(strip, egui::Rounding { nw: 8.0, ne: 8.0, sw: 0.0, se: 0.0 }, pl.chrome);
+        ui.painter().rect_filled(strip, egui::CornerRadius { nw: 8, ne: 8, sw: 0, se: 0 }, pl.chrome);
         ui.painter().text(strip.center(), egui::Align2::CENTER_CENTER, title, bold(TYPE_BODY), pl.txt);
         ui.painter().hline(strip.x_range(), strip.bottom(), egui::Stroke::new(1.0, pl.separator));
         body(ui, size.y - STRIP - FOOTER);
@@ -944,7 +944,7 @@ fn page_title(ui: &mut egui::Ui, pl: Pal, title: &str) {
 
 /// A titled group card: small quiet heading inside, then rows.
 fn group(ui: &mut egui::Ui, pl: Pal, title: &str, content: impl FnOnce(&mut egui::Ui)) {
-    egui::Frame::none().fill(pl.card).stroke(egui::Stroke::new(1.0, pl.line)).rounding(12.0).inner_margin(egui::Margin::symmetric(14.0, 12.0)).show(ui, |ui| {
+    egui::Frame::NONE.fill(pl.card).stroke(egui::Stroke::new(1.0, pl.line)).corner_radius(12).inner_margin(egui::Margin::symmetric(14, 12)).show(ui, |ui| {
         ui.vertical(|ui| {
             ui.set_width(ui.available_width());
             ui.spacing_mut().item_spacing.y = 4.0;
@@ -978,14 +978,14 @@ fn studio(dark: bool) -> egui::Visuals {
     v.faint_bg_color = card;
     v.code_bg_color = card;
     v.window_stroke = st(line);
-    v.window_rounding = egui::Rounding::same(8.0);
-    v.menu_rounding = egui::Rounding::same(8.0);
+    v.window_corner_radius = egui::CornerRadius::same(8);
+    v.menu_corner_radius = egui::CornerRadius::same(8);
     v.selection.bg_fill = bubble;
     v.selection.stroke = st(accent);
     v.hyperlink_color = accent;
     v.warn_fg_color = warn;
     v.error_fg_color = bad;
-    v.popup_shadow = egui::epaint::Shadow { offset: egui::vec2(0.0, 4.0), blur: 16.0, spread: 0.0, color: Color32::from_black_alpha(if dark { 120 } else { 20 }) };
+    v.popup_shadow = egui::epaint::Shadow { offset: [0, 4], blur: 16, spread: 0, color: Color32::from_black_alpha(if dark { 120 } else { 20 }) };
     v.window_shadow = v.popup_shadow;
     let w = &mut v.widgets;
     w.noninteractive.fg_stroke = st(ink);
@@ -997,7 +997,7 @@ fn studio(dark: bool) -> egui::Visuals {
         s.bg_fill = fill;
         s.bg_stroke = st(edge);
         s.fg_stroke = st(ink);
-        s.rounding = egui::Rounding::same(6.0);
+        s.corner_radius = egui::CornerRadius::same(6);
         s.expansion = 0.0;
     }
     v
