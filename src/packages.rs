@@ -64,6 +64,30 @@ fn is_dated_snapshot(url: &str) -> bool {
     url.starts_with("https://") && d.len() == 10 && d.chars().enumerate().all(|(i, c)| if i == 4 || i == 7 { c == '-' } else { c.is_ascii_digit() })
 }
 
+/// The install script shipped with the app.
+const BOOTSTRAP_R: &str = include_str!("../runtime/bootstrap.R");
+
+/// Install every locked package into `library` with the R in `home` (binaries from the snapshot).
+/// Returns the installed (name, version) pairs; fails if any is missing or a different version.
+pub fn restore(home: &std::path::Path, library: &std::path::Path, lock: &Lock) -> Result<Vec<(String, String)>, String> {
+    let script = std::env::temp_dir().join(format!("pelican-bootstrap-{}.R", std::process::id()));
+    std::fs::write(&script, BOOTSTRAP_R).map_err(|e| e.to_string())?;
+    let mut cmd = crate::rbridge::rscript(home, library);
+    cmd.arg(&script).arg(library).arg(lock.snapshot().unwrap_or_default());
+    cmd.args(lock.packages.values().map(|p| format!("{}={}", p.name, p.version)));
+    let out = cmd.output().map_err(|e| format!("cannot start R: {e}"));
+    let _ = std::fs::remove_file(&script);
+    let out = out?;
+    let text = String::from_utf8_lossy(&out.stdout);
+    let ok: Vec<(String, String)> = text.lines().filter_map(|l| {
+        let mut w = l.split_whitespace();
+        (w.next() == Some("OK")).then(|| (w.next().unwrap_or("").to_string(), w.next().unwrap_or("").to_string()))
+    }).collect();
+    if out.status.success() && ok.len() == lock.packages.len() { return Ok(ok); }
+    let problems: Vec<&str> = text.lines().filter(|l| !l.starts_with("OK")).collect();
+    Err(format!("package install failed: {} {}", problems.join("; "), String::from_utf8_lossy(&out.stderr).lines().last().unwrap_or("")))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -78,5 +102,26 @@ mod tests {
         assert!(!lock.packages.contains_key("jsonlite"), "only what is asked for, plus its dependencies");
         assert!(Lock::parse(&LOCK_JSON.replace("/cran/2026-12-01", "/cran/latest")).is_err(), "undated snapshot refused");
         assert!(Lock::parse("{}").is_err());
+    }
+
+    /// Needs R and the internet: installs the lock into a temporary library, then again (no work).
+    #[test]
+    #[ignore]
+    fn restore() {
+        let lock = Lock::shipped().unwrap();
+        let pin = crate::runtime::RPin::shipped().unwrap();
+        let root = crate::runtime::default_root();
+        let home = match crate::runtime::detect(&root, &pin) {
+            crate::runtime::RStatus::Found(_) => crate::runtime::r_home(&root, &pin.r_version),
+            _ => std::path::PathBuf::from("/Library/Frameworks/R.framework/Resources"),
+        };
+        let lib = std::env::temp_dir().join(format!("pelican-pkgs-{}", std::process::id()));
+        let got = super::restore(&home, &lib, &lock).expect("installs");
+        assert_eq!(got.len(), lock.packages.len());
+        assert!(got.iter().any(|(n, v)| n == "haven" && v == "2.5.5"));
+        let t = std::time::Instant::now();
+        super::restore(&home, &lib, &lock).expect("second run");
+        println!("second run (nothing to do): {:?}", t.elapsed());
+        let _ = std::fs::remove_dir_all(&lib);
     }
 }
