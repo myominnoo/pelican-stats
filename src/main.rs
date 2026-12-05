@@ -5,6 +5,7 @@ mod download;
 mod expr;
 mod rbridge;
 mod runtime;
+mod setup_ui;
 
 use commands::{Graph, Interp, Kind};
 use eframe::egui::{self, Color32, FontId, RichText, TextStyle};
@@ -69,6 +70,7 @@ struct App {
     ai_status: String,
     ai_result: Option<Receiver<Result<String, String>>>,
     show_ai: bool,
+    setup: setup_ui::Setup,
 }
 
 impl App {
@@ -82,7 +84,7 @@ impl App {
             show_browser: false, selected_var: None, var_filter: String::new(), screenshot, frame: 0, focus_cmd: true, logo: None, theme: 1, show_settings: false, settings_section: 0, text_size: TYPE_CODE,
             rscript_path, r_connected, r_status_detail,
             ai_backends, ai_selected: 0, ai_prompt: String::new(), ai_language: 0, ai_mode: false,
-            ai_status, ai_result: None, show_ai: false,
+            ai_status, ai_result: None, show_ai: false, setup: setup_ui::Setup::new(),
         };
         for l in [
             "  ___  ____  _     ___ ___   _   _  _",
@@ -484,6 +486,7 @@ impl eframe::App for App {
             if close_settings || ctx.input(|i| i.key_pressed(egui::Key::Escape)) { self.show_settings = false; }
         }
 
+        self.setup.show(ctx);
         // ---------- status bar ----------
         egui::TopBottomPanel::bottom("status").show(ctx, |ui| {
             let ds = &self.interp.ds;
@@ -492,9 +495,9 @@ impl eframe::App for App {
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                     ui.label(RichText::new(format!("Vars: {}   Obs: {}{}", ds.vars.len(), ds.nobs(), if ds.changed { "   (modified)" } else { "" })).size(TYPE_CAPTION));
                     ui.separator();
-                    let (text, tip, ok) = r_status_line();
+                    let (text, tip, ok) = self.setup.status_line();
                     let col = if ok { pal(ui.ctx()).success } else { pal(ui.ctx()).quiet };
-                    ui.label(RichText::new(text).size(TYPE_CAPTION).color(col)).on_hover_text(tip);
+                    if ui.add(egui::Label::new(RichText::new(text).size(TYPE_CAPTION).color(col)).sense(egui::Sense::click())).on_hover_text(tip).clicked() { self.setup.open(); }
                 });
             });
         });
@@ -1006,22 +1009,3 @@ fn studio(dark: bool) -> egui::Visuals {
 
 fn bold(size: f32) -> FontId { FontId::new(size, egui::FontFamily::Name("bold".into())) }
 
-/// Status-bar text for the private R runtime (checked once per start).
-fn r_status_line() -> (String, String, bool) {
-    static LINE: std::sync::OnceLock<(String, String, bool)> = std::sync::OnceLock::new();
-    LINE.get_or_init(|| {
-        let root = runtime::default_root();
-        match runtime::RPin::shipped() {
-            Err(e) => ("R: pin error".into(), e, false),
-            Ok(pin) => {
-                let home = runtime::r_home(&root, &pin.r_version);
-                let tip = format!("Pelican Stats looks for its own R here only:\n{}", home.display());
-                match runtime::detect(&root, &pin) {
-                    runtime::RStatus::Found(v) => (format!("R {v}: ready"), tip, true),
-                    runtime::RStatus::Missing => (format!("R {}: not installed", pin.r_version), tip, false),
-                    runtime::RStatus::WrongVersion(v) => (format!("R {v}: wrong version (needs {})", pin.r_version), tip, false),
-                }
-            }
-        }
-    }).clone()
-}
