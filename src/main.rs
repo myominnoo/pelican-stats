@@ -3,7 +3,18 @@ mod commands;
 mod data;
 mod download;
 mod expr;
+/// Pelican suite look: Pelican Down's own `src/look.rs`, used directly (not a copy), so both apps
+/// always look the same. Needs the pelican-down repository beside this one (~/Documents/GitHub).
+#[path = "../../pelican-down/src/look.rs"]
 mod look;
+#[cfg(test)]
+mod look_tests;
+/// What look.rs asks the app for: its icon, for the title-bar mark.
+mod platform {
+    pub fn icon() -> (Vec<u8>, u32, u32) {
+        crate::logo_rgba().map(|(w, h, px)| (px, w, h)).unwrap_or((vec![0; 4], 1, 1))
+    }
+}
 mod rbridge;
 mod runtime;
 mod settings;
@@ -22,7 +33,6 @@ const TYPE_BODY: f32 = 13.0;
 const TYPE_SMALL: f32 = 12.0;
 const TYPE_CAPTION: f32 = 10.0;
 const TYPE_CARD: f32 = 14.0;
-const TYPE_SECTION: f32 = 16.0;
 const TYPE_CODE: f32 = 11.5;
 const TYPE_LABEL: f32 = TYPE_BODY;
 const TYPE_TINY: f32 = TYPE_CAPTION;
@@ -33,8 +43,6 @@ const TITLE_BAR_HEIGHT: f32 = 34.0;
 const TITLE_CONTROL_HEIGHT: f32 = 22.0;
 /// Controls everywhere else: 28 px.
 const CONTROL_HEIGHT: f32 = 28.0;
-/// Page and dialog titles: Section size, bold.
-const TITLE_TYPE: f32 = TYPE_SECTION;
 
 // Pelican suite palette, taken from look.rs (same as Pelican Down); names kept for this app.
 #[derive(Clone, Copy)]
@@ -361,7 +369,7 @@ impl eframe::App for App {
 
         // ---------- command + AI composer ----------
         // ---------- composer, as Pelican Down chrome.rs composer(): one rounded card, inline buttons ----------
-        egui::TopBottomPanel::bottom("command").frame(egui::Frame::NONE.fill(look::pal_ctx(ctx).page).inner_margin(egui::Margin::symmetric(16, 10))).show(ctx, |ui| {
+        egui::TopBottomPanel::bottom("command").frame(egui::Frame::NONE.fill(look::of(ctx.style().visuals.dark_mode).page).inner_margin(egui::Margin::symmetric(16, 10))).show(ctx, |ui| {
             if !self.ai_status.is_empty() && self.ai_mode {
                 ui.label(RichText::new(&self.ai_status).size(TYPE_SMALL).color(if self.ai_result.is_some() { pl.accent } else { pl.quiet }));
             }
