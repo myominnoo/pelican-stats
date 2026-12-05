@@ -72,6 +72,7 @@ struct App {
     ai_status: String,
     ai_result: Option<Receiver<Result<String, String>>>,
     show_ai: bool,
+    last_graph: Option<Graph>,
     setup: setup_ui::Setup,
 }
 
@@ -86,7 +87,7 @@ impl App {
             show_browser: false, selected_var: None, var_filter: String::new(), screenshot, frame: 0, focus_cmd: true, theme: 1, show_settings: false, settings_section: 0, text_size: TYPE_CODE,
             rscript_path, r_connected, r_status_detail,
             ai_backends, ai_selected: 0, ai_prompt: String::new(), ai_language: 0, ai_mode: false,
-            ai_status, ai_result: None, show_ai: false, setup: setup_ui::Setup::new(),
+            ai_status, ai_result: None, show_ai: false, last_graph: None, setup: setup_ui::Setup::new(),
         };
         if !a.setup.ready() { a.settings_section = 2; a.show_settings = true; }
         for l in [
@@ -118,7 +119,7 @@ impl App {
         self.log.push((Kind::Text, String::new()));
         self.history.push((cmd, ok));
         self.hist_pos = None;
-        if graph.is_some() { self.graph = graph; }
+        if graph.is_some() { self.last_graph = graph.clone(); self.graph = graph; }
         if browse { self.show_browser = true; }
         if open_dialog { self.open_file(); }
         if self.log.len() > 20000 { self.log.drain(0..5000); }
@@ -304,19 +305,36 @@ impl eframe::App for App {
         });
         // ---------- toolbar ----------
         egui::TopBottomPanel::top("toolbar").show(ctx, |ui| {
-            ui.add_space(4.0);
+            // Pelican Down `tools`: outlined tool buttons, line glyph + word, 6 px apart; icon-only when narrow.
+            ui.add_space(6.0);
+            let small = ui.available_width() < 580.0;
+            let has_data = !self.interp.ds.vars.is_empty();
+            let mut act = None;
             ui.horizontal(|ui| {
-                let b = |ui: &mut egui::Ui, t: &str, tip: &str| ui.add(egui::Button::new(RichText::new(t).size(TYPE_LABEL)).min_size(egui::vec2(30.0, CONTROL_HEIGHT))).on_hover_text(tip).clicked();
-                if b(ui, "📂 Open", "Open a CSV data file") { self.open_file(); }
-                if b(ui, "💾 Save", "Save data as CSV") { self.save_file(); }
-                ui.separator();
-                if b(ui, "📈 Graph", "Show last graph") { if self.graph.is_none() { self.log.push((Kind::Err, "no graph yet — try histogram or scatter".into())); } }
-                if b(ui, "▦ Data Editor", "Browse the data") { self.submit("browse".into()); }
-                if b(ui, "ℹ Describe", "Describe the dataset") { self.submit("describe".into()); }
-                if b(ui, "Σ Summarize", "Summary statistics") { self.submit("summarize".into()); }
-                ui.separator();
-                if b(ui, "🗑 Clear results", "Clear the Results window") { self.log.clear(); }
+                ui.spacing_mut().item_spacing.x = 6.0;
+                for (k, icon, t, tip, on) in [
+                    (0, "Folder", "Open", "Open a CSV data file", true),
+                    (1, "Lower", "Save", "Save data as CSV", has_data),
+                    (2, "Speed", "Graph", "Show the last graph", self.last_graph.is_some()),
+                    (3, "Types", "Data Editor", "Browse the data", has_data),
+                    (4, "Info", "Describe", "Describe the dataset", has_data),
+                    (5, "All", "Summarize", "Summary statistics", has_data),
+                    (6, "Clean", "Clear results", "Clear the Results window", !self.log.is_empty()),
+                ] {
+                    if look::tool(ui, icon, t, on, small).on_hover_text(tip).clicked() && on { act = Some(k); }
+                }
             });
+            ui.add_space(6.0);
+            match act {
+                Some(0) => self.open_file(),
+                Some(1) => self.save_file(),
+                Some(2) => self.graph = self.last_graph.clone(),
+                Some(3) => self.submit("browse".into()),
+                Some(4) => self.submit("describe".into()),
+                Some(5) => self.submit("summarize".into()),
+                Some(6) => self.log.clear(),
+                _ => {}
+            }
         });
 
         if self.show_settings {
