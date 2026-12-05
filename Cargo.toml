@@ -1,0 +1,11 @@
+[package]
+name = "pelican-stats"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+eframe = "0.29"
+image = { version = "0.25", default-features = false, features = ["png"] }
+rfd = "0.15"
+winit = "0.30"
+egui_extras = "0.29"
