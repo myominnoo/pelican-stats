@@ -150,11 +150,6 @@ impl App {
             a.log.push((Kind::Banner, format!("\u{1f}{:<10}\u{1f}{v}", format!("{k}:"))));
         }
         a.log.push((Kind::Text, String::new()));
-        // B8: session information at the top of the log
-        if let (Ok(pin), Ok(lock)) = (runtime::RPin::shipped(), packages::Lock::shipped()) {
-            for l in rbridge::session_info(&runtime::default_root(), &pin.r_version, &lock) { a.log.push((Kind::Text, l)); }
-            a.log.push((Kind::Text, String::new()));
-        }
         if a.screenshot.is_some() {
             for c in ["sysuse", "summarize", "regress bwt age lwt smoke"] { a.submit(c.into()); }
         }

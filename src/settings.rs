@@ -6,7 +6,7 @@ use crate::{detect_rscript, set_theme, test_rscript, App};
 use eframe::egui::{self, RichText};
 use std::path::Path;
 
-const PAGES: [(&str, &str); 3] = [("Settings", "General"), ("Info", "AI"), ("Types", "Runtime")];
+const PAGES: [(&str, &str); 4] = [("Settings", "General"), ("Info", "AI"), ("Types", "Runtime"), ("Copy", "Session Info")];
 
 impl App {
     /// Draws the Settings window while it is open (task S6).
@@ -43,7 +43,8 @@ impl App {
                     match k {
                         0 => self.page_general(ui, ctx),
                         1 => self.page_ai(ui),
-                        _ => self.page_runtime(ui),
+                        2 => self.page_runtime(ui),
+                        _ => self.page_session(ui),
                     }
                 });
                 look::foot(&mut page, |ui| { if primary(ui, true, "Close") { keep = false; } });
@@ -112,6 +113,23 @@ impl App {
                     self.r_status_detail = "Choose Test to verify this path.".into();
                 }
             });
+        });
+    }
+
+    /// B8 moved here: the private R and every add-on with the version installed. Copy it into a
+    /// report or a message when results need to be reproduced.
+    fn page_session(&mut self, ui: &mut egui::Ui) {
+        let lines = match (crate::runtime::RPin::shipped(), crate::packages::Lock::shipped()) {
+            (Ok(pin), Ok(lock)) => crate::rbridge::session_info(&crate::runtime::default_root(), &pin.r_version, &lock),
+            _ => vec!["Version information could not be read.".into()],
+        };
+        let text = lines.join("\n");
+        card(ui, |ui| {
+            caption(ui, "R and add-ons");
+            row(ui, "For reports and reproducing results", 90.0, |ui| { if look::button(ui, "Copy") { ui.ctx().copy_text(text.clone()); } });
+            for l in &lines {
+                ui.add(egui::Label::new(RichText::new(l).monospace()).wrap());
+            }
         });
     }
 }
