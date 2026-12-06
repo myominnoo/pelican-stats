@@ -494,13 +494,16 @@ impl eframe::App for App {
         // ---------- Variables + Properties ----------
         egui::SidePanel::right("vars").default_width(290.0).resizable(true).show_separator_line(false).frame(egui::Frame::NONE.fill(look::of(ctx.style().visuals.dark_mode).page).inner_margin(egui::Margin { left: 8, right: 8, top: 8, bottom: 8 })).show(ctx, |ui| {
             let mut add = None;
+            // compact rows (Pelican Down `fact` rows are 21 px), and each card scrolls on its own
+            ui.spacing_mut().item_spacing.y = 2.0;
+            ui.spacing_mut().interact_size.y = 20.0;
+            let column = ui.available_height();
             look::card(ui, |ui| {
             look::caption(ui, "Variables");
             ui.add(egui::TextEdit::singleline(&mut self.var_filter).hint_text("🔍 Filter variables here"));
-            let avail = ui.ctx().screen_rect().height();
             let ds = &self.interp.ds;
-            egui::ScrollArea::vertical().id_salt("vl").max_height(avail * 0.4).show(ui, |ui| {
-                egui::Grid::new("vg").striped(true).num_columns(2).min_col_width(70.0).show(ui, |ui| {
+            egui::ScrollArea::vertical().id_salt("vl").max_height((column * 0.5 - 90.0).max(80.0)).show(ui, |ui| {
+                egui::Grid::new("vg").striped(true).spacing([12.0, 2.0]).num_columns(2).min_col_width(70.0).show(ui, |ui| {
                     ui.label(RichText::new("Name").font(bold(TYPE_SMALL)));
                     ui.label(RichText::new("Label").font(bold(TYPE_SMALL)));
                     ui.end_row();
@@ -520,7 +523,8 @@ impl eframe::App for App {
             look::card(ui, |ui| {
             ui.set_min_height(ui.available_height());
             look::caption(ui, "Properties");
-            egui::Grid::new("props").num_columns(2).show(ui, |ui| {
+            egui::ScrollArea::vertical().id_salt("props-scroll").auto_shrink([false, false]).max_height(ui.available_height()).show(ui, |ui| {
+            egui::Grid::new("props").num_columns(2).spacing([12.0, 4.0]).show(ui, |ui| {
                 let ds = &self.interp.ds;
                 ui.label(RichText::new("Variable").font(bold(TYPE_SMALL))); ui.end_row();
                 if let Some(v) = self.selected_var.and_then(|i| ds.vars.get(i)) {
@@ -532,6 +536,7 @@ impl eframe::App for App {
                 for (k, val) in [("Source", ds.path.clone()), ("Label", ds.label.clone()), ("Variables", ds.vars.len().to_string()), ("Observations", ds.nobs().to_string())] {
                     ui.label(k); ui.label(commands::short(&val, 30)); ui.end_row();
                 }
+            });
             });
             });
         });
