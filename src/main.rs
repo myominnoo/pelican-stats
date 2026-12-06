@@ -517,7 +517,9 @@ impl eframe::App for App {
                     let c = match k { Kind::Cmd => pl.cmd, Kind::Text => pl.txt, Kind::Err => pl.err };
                     let mut t = RichText::new(l).font(font.clone()).color(c);
                     if *k == Kind::Cmd { t = t.strong(); }
-                    ui.add(egui::Label::new(t).wrap_mode(egui::TextWrapMode::Extend));
+                    // wrap prose to the card width; keep table rows (with rules or bars) on one line
+                    let table = l.contains(['|', '│', '─', '┼', '-']) && l.trim_start().len() < l.len().max(1) || l.contains(['│', '─', '┼']);
+                    ui.add(egui::Label::new(t).wrap_mode(if table { egui::TextWrapMode::Extend } else { egui::TextWrapMode::Wrap }));
                 }
             });
             });
