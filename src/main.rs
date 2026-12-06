@@ -472,10 +472,10 @@ impl eframe::App for App {
         });
 
         // ---------- Review (history) ----------
-        egui::SidePanel::left("review").default_width(220.0).resizable(true).show_separator_line(false).frame(egui::Frame::NONE.fill(look::of(ctx.style().visuals.dark_mode).page).inner_margin(egui::Margin { left: 8, right: 8, top: 0, bottom: 8 })).show(ctx, |ui| {
+        egui::SidePanel::left("review").default_width(220.0).resizable(true).show_separator_line(false).frame(egui::Frame::NONE.fill(look::of(ctx.style().visuals.dark_mode).page).inner_margin(egui::Margin { left: 8, right: 8, top: 8, bottom: 8 })).show(ctx, |ui| {
             let mut run = None;
             look::card(ui, |ui| {
-            ui.set_min_height(ui.available_height() - 24.0);
+            ui.set_min_height(ui.available_height());
             look::caption(ui, "History");
             egui::ScrollArea::vertical().stick_to_bottom(true).show(ui, |ui| {
                 for (i, (c, ok)) in self.history.iter().enumerate() {
@@ -489,7 +489,7 @@ impl eframe::App for App {
         });
 
         // ---------- Variables + Properties ----------
-        egui::SidePanel::right("vars").default_width(290.0).resizable(true).show_separator_line(false).frame(egui::Frame::NONE.fill(look::of(ctx.style().visuals.dark_mode).page).inner_margin(egui::Margin { left: 8, right: 8, top: 0, bottom: 8 })).show(ctx, |ui| {
+        egui::SidePanel::right("vars").default_width(290.0).resizable(true).show_separator_line(false).frame(egui::Frame::NONE.fill(look::of(ctx.style().visuals.dark_mode).page).inner_margin(egui::Margin { left: 8, right: 8, top: 8, bottom: 8 })).show(ctx, |ui| {
             let mut add = None;
             look::card(ui, |ui| {
             look::caption(ui, "Variables");
@@ -515,7 +515,7 @@ impl eframe::App for App {
             if let Some(n) = add { if !self.input.is_empty() && !self.input.ends_with(' ') { self.input.push(' '); } self.input.push_str(&n); self.input.push(' '); self.focus_cmd = true; }
             ui.add_space(8.0);
             look::card(ui, |ui| {
-            ui.set_min_height(ui.available_height() - 24.0);
+            ui.set_min_height(ui.available_height());
             look::caption(ui, "Properties");
             egui::Grid::new("props").num_columns(2).show(ui, |ui| {
                 let ds = &self.interp.ds;
@@ -534,7 +534,7 @@ impl eframe::App for App {
         });
 
         // ---------- Results ----------
-        egui::CentralPanel::default().frame(egui::Frame::NONE.fill(look::of(ctx.style().visuals.dark_mode).page).inner_margin(egui::Margin { left: 0, right: 0, top: 0, bottom: 8 })).show(ctx, |ui| {
+        egui::CentralPanel::default().frame(egui::Frame::NONE.fill(look::of(ctx.style().visuals.dark_mode).page).inner_margin(egui::Margin { left: 0, right: 0, top: 8, bottom: 8 })).show(ctx, |ui| {
             egui::Frame::NONE.fill(pl.card).stroke(egui::Stroke::new(1.0_f32, pl.line)).corner_radius(12).inner_margin(egui::Margin::symmetric(14, 12)).show(ui, |ui| {
             ui.set_min_size(ui.available_size());
             egui::ScrollArea::both().auto_shrink([false, false]).stick_to_bottom(true).show(ui, |ui| {
