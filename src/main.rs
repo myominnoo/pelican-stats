@@ -122,27 +122,16 @@ impl App {
         };
         let addons = lock.as_ref().map(|l| format!("{} pinned, snapshot {}", l.packages.len(), l.snapshot_date().unwrap_or("?"))).unwrap_or_default();
         let ai = a.ai_backends.get(a.ai_selected).map(|b| b.name.clone()).unwrap_or_else(|| "none found".into());
-        // Pelican drawn in characters, screenfetch style: art in the accent colour, keys bold.
+        // The word PELICAN in large block letters (accent colour), then the facts below it.
         let logo = [
-            r"            .--.            ",
-            r"          .'  o `.__________",
-            r"         /    .------------'",
-            r"        :    /`~~~~~~~~~`   ",
-            r"        |   ;               ",
-            r"        :   '.              ",
-            r"      .-'`.   `.            ",
-            r"    .'     `-.  \           ",
-            r"   /  .ooo.   `. ;          ",
-            r"  ;  ooooooo    ||          ",
-            r"  :  `ooooo'    ;;          ",
-            r"   \           //           ",
-            r"    `.__   __.'/            ",
-            r"        `T'  T'             ",
-            r"        _|_ _|_             ",
+            "██████╗ ███████╗██╗     ██╗ ██████╗ █████╗ ███╗   ██╗",
+            "██╔══██╗██╔════╝██║     ██║██╔════╝██╔══██╗████╗  ██║",
+            "██████╔╝█████╗  ██║     ██║██║     ███████║██╔██╗ ██║",
+            "██╔═══╝ ██╔══╝  ██║     ██║██║     ██╔══██║██║╚██╗██║",
+            "██║     ███████╗███████╗██║╚██████╗██║  ██║██║ ╚████║",
+            "╚═╝     ╚══════╝╚══════╝╚═╝ ╚═════╝╚═╝  ╚═╝╚═╝  ╚═══╝",
         ];
-        let info: [(&str, String); 15] = [
-            ("", "pelican@stats".into()),
-            ("", "─────────────".into()),
+        let info: [(&str, String); 9] = [
             ("Version", "Pelican Stats 1.0".into()),
             ("Purpose", "Statistics and data analysis".into()),
             ("Engine", engine),
@@ -152,15 +141,12 @@ impl App {
             ("Commands", "Stata style; type help for the list".into()),
             ("Suite", "Pelican (with Pelican Down)".into()),
             ("", String::new()),
-            ("", String::new()),
-            ("", String::new()),
-            ("", String::new()),
-            ("", String::new()),
         ];
         a.log.push((Kind::Text, String::new()));
-        for (l, (k, v)) in logo.iter().zip(info.iter()) {
-            let key = if k.is_empty() { String::new() } else { format!("{k}: ") };
-            a.log.push((Kind::Banner, format!("{l}  \u{1f}{key}\u{1f}{v}")));
+        for l in logo { a.log.push((Kind::Banner, format!("{l}\u{1f}\u{1f}"))); }
+        a.log.push((Kind::Text, String::new()));
+        for (k, v) in info.iter().filter(|(k, _)| !k.is_empty()) {
+            a.log.push((Kind::Banner, format!("\u{1f}{:<10}\u{1f}{v}", format!("{k}:"))));
         }
         a.log.push((Kind::Text, String::new()));
         // B8: session information at the top of the log
