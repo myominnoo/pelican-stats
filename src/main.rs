@@ -156,7 +156,7 @@ impl App {
             a.log.push((Kind::Text, String::new()));
         }
         if a.screenshot.is_some() {
-            for c in ["sysuse", "summarize", "regress price mpg weight"] { a.submit(c.into()); }
+            for c in ["sysuse", "summarize", "regress bwt age lwt smoke"] { a.submit(c.into()); }
         }
         a
     }
@@ -439,7 +439,7 @@ impl eframe::App for App {
                     let (text, hint, font) = if self.ai_mode {
                         (&mut self.ai_prompt, "Ask for a Stata command or R function. Press Enter to write it.", TextStyle::Body)
                     } else {
-                        (&mut self.input, "Type a command, e.g. summarize price. Press Enter to run it.", TextStyle::Monospace)
+                        (&mut self.input, "Type a command, e.g. summarize bwt. Press Enter to run it.", TextStyle::Monospace)
                     };
                     let response = ui.add_enabled(!(self.ai_mode && busy), egui::TextEdit::multiline(text).font(font).frame(false).desired_rows(1).desired_width(w).hint_text(hint));
                     if !self.ai_mode && self.focus_cmd && self.screenshot.is_none() { response.request_focus(); self.focus_cmd = false; }

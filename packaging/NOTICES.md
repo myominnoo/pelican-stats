@@ -12,6 +12,9 @@ Pelican Stats ships or downloads the software below. Each keeps its own licence.
 ## R packages
 Installed from a fixed CRAN snapshot (task B1). Each package keeps its own licence (see each package's DESCRIPTION file). A list with versions and licences is written at install time.
 
+## Example data
+Low birth weight study, from the R package MASS (`birthwt`; Venables & Ripley; GPL-2 | GPL-3). Original source: Hosmer, D.W. and Lemeshow, S. (1989) Applied Logistic Regression. Wiley. Data collected at Baystate Medical Center, Springfield, MA, 1986.
+
 ## Fonts
 - Figtree — SIL Open Font License 1.1 (`assets/fonts/OFL-Figtree.txt`).
 - JetBrains Mono — SIL Open Font License 1.1 (`assets/fonts/OFL-JetBrainsMono.txt`).

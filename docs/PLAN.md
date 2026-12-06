@@ -12,7 +12,7 @@ Status: owner approved. Sections 6 and 7 are the current decisions; they replace
 - **[S]** Match Stata results, not only R defaults. Example: Stata `regress` and R `lm` differ in robust standard errors (HC1), `tabulate` and `summarize` differ in percentiles and variance. Each command maps to one wrapper in our R package `pelican` that applies Stata conventions.
 - **[S]** Golden tests: run the same do-file in Stata (owner's licence) and in Pelican Stats. Compare numbers to a set tolerance. This is the proof of "full features".
 - **[S]** Keep stored results: each wrapper returns `r()` / `e()` values, so ado files and later commands can use them.
-- **[S]** Read and write `.dta` with `haven`, with labels and formats kept.
+- Read and write data with `rio` (owner decision 2026-12-05): .dta, .sav, .xlsx, .csv, .rds and more; labels kept (rio uses haven). Extra formats (Parquet, ODS, JSON) are added one at a time at a fixed version; rio never installs add-ons by itself.
 
 ## 2. R runtime (pinned and isolated)
 - Check whether the user has the exact R version. If not, download it at first start, with the packages.
@@ -85,3 +85,6 @@ Goal: a command answers as fast as Stata's for normal data. Rules:
 6. Large data: use `data.table`/`arrow`/`vroom` for reading (task later); use the Data Editor with paging, so only visible rows come from R.
 7. Measure: a benchmark per command (C3) also records time; a slow command is a bug.
 Expected latency: start-up 1–2 s one time (hidden behind the window); simple commands (summarize, tabulate on ~100k rows) ~5–50 ms; model fitting depends on the data, like in Stata.
+
+## 9. Example data (owner decision 2026-12-05)
+`sysuse` loads the classic low birth weight study (Hosmer & Lemeshow; MASS::birthwt, Baystate Medical Center 1986, 189 mothers), with variable and value labels (`bench/data/make_lowbwt.R`). Later candidates: survival::pbc or survival::lung (survival), infert (case-control), NHANES (large data).

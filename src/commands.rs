@@ -80,6 +80,9 @@ pub struct Interp {
     /// set up; then the built-in maths answers instead.
     r: Option<crate::rbridge::Session>,
     r_tried: bool,
+    /// R holds exactly the data the app shows (loaded through R and not changed since), with its
+    /// Stata/SPSS labels; then R's copy is used as is instead of being replaced.
+    r_in_sync: bool,
 }
 
 /// summarize rows from R (runtime/pelican/summarize.R), laid out like the built-in table.
@@ -94,11 +97,14 @@ fn r_summarize(r: &mut crate::rbridge::Session, vars: &[String]) -> Result<Vec<S
     Ok(out)
 }
 
+/// The low birth weight study shipped with the app (bench/data/make_lowbwt.R).
+const LOWBWT_DTA: &[u8] = include_bytes!("../bench/data/lowbwt.dta");
+
 const RULE: &str = "─";
 fn rule(n: usize) -> String { RULE.repeat(n) }
 
 impl Interp {
-    pub fn new() -> Self { Interp { ds: Dataset::default(), r: None, r_tried: false } }
+    pub fn new() -> Self { Interp { ds: Dataset::default(), r: None, r_tried: false, r_in_sync: false } }
 
     /// The R route (C5): every command that R answers is listed here, with what it needs.
     /// Returns the output lines, or None to fall back to the built-in maths (no R, or R failed,
@@ -113,7 +119,7 @@ impl Interp {
     }
 
     /// The private R with the current data in it, or None (not installed, or failed to start).
-    fn r_with_data(&mut self) -> Option<&mut crate::rbridge::Session> {
+    fn r_session(&mut self) -> Option<&mut crate::rbridge::Session> {
         if !self.r_tried {
             self.r_tried = true;
             let pin = crate::runtime::RPin::shipped().ok()?;
@@ -122,9 +128,39 @@ impl Interp {
                 self.r = crate::rbridge::Session::start(&crate::runtime::r_home(&root, &pin.r_version), &crate::rbridge::private_library(&root, &pin.r_version)).ok();
             }
         }
-        let ds = &self.ds;
-        let ok = self.r.as_mut().map(|r| r.push(ds).is_ok()).unwrap_or(false);
-        if ok { self.r.as_mut() } else { None }
+        self.r.as_mut()
+    }
+
+    /// The private R with the current data in it, or None (not installed, or failed to start).
+    fn r_with_data(&mut self) -> Option<&mut crate::rbridge::Session> {
+        let fresh = self.r_in_sync && !self.ds.changed;
+        self.r_session()?;
+        if !fresh {
+            let ds = &self.ds;
+            if self.r.as_mut()?.push(ds).is_err() { return None; }
+            self.r_in_sync = true;
+            self.ds.changed = false;
+        }
+        self.r.as_mut()
+    }
+
+    /// Open any file rio reads (C6) through R; the app gets a copy with the variable labels.
+    /// None when R is not set up (then `.csv` still opens with the built-in reader).
+    fn r_load(&mut self, path: &std::path::Path) -> Option<Result<Dataset, String>> {
+        let r = self.r_session()?;
+        let res = (|| {
+            r.import(path)?;
+            let tmp = std::env::temp_dir().join(format!("pelican-view-{}.csv", std::process::id()));
+            r.eval(&format!("utils::write.csv(as.data.frame(lapply(pelican_data, function(x) if (inherits(x, 'haven_labelled')) as.vector(x) else x)), '{}', row.names = FALSE, na = '')", tmp.display().to_string().replace('\\', "/")))?;
+            let mut ds = read_csv(tmp.to_str().unwrap_or_default())?;
+            for (name, label, _) in r.varinfo()? {
+                if let Some(v) = ds.vars.iter_mut().find(|v| v.name == name) { v.label = label; }
+            }
+            ds.path = path.display().to_string();
+            Ok(ds)
+        })();
+        if res.is_ok() { self.r_in_sync = true; }
+        Some(res)
     }
 
     fn sample(&self, p: &Parsed) -> Result<Vec<bool>, String> {
@@ -165,14 +201,26 @@ impl Interp {
             for l in HELP.lines() { t(l.to_string()); }
         } else if c == "sysuse" || c == "example" {
             if !self.ds.vars.is_empty() && self.ds.changed && opt(&p.opts, "clear", 5).is_none() { return Err("no; dataset in memory has changed since last saved (add , clear)".into()); }
-            self.ds = example_cars();
+            // C6: the classic low birth weight study (MASS::birthwt, real data) through R;
+            // the synthetic car data only when R is not set up.
+            let f = std::env::temp_dir().join("pelican-lowbwt.dta");
+            let loaded = std::fs::write(&f, LOWBWT_DTA).ok().and_then(|_| self.r_load(&f));
+            match loaded {
+                Some(Ok(mut ds)) => { ds.path = "lowbwt (example)".into(); ds.label = "Low birth weight study (Hosmer & Lemeshow, 1986)".into(); ds.changed = false; self.ds = ds; }
+                _ => { self.ds = example_cars(); self.r_in_sync = false; }
+            }
             t(format!("({})", self.ds.label));
         } else if c == "use" || (c == "import" && p.args.first().is_some_and(|a| a.starts_with("delim"))) || c == "insheet" {
             let path = if c == "import" { p.rest.splitn(2, ' ').nth(1).unwrap_or("").trim() } else { p.rest.trim() };
             let path = path.trim_matches('"').to_string();
             if path.is_empty() { o.open_dialog = true; return Ok(()); }
             if !self.ds.vars.is_empty() && self.ds.changed && opt(&p.opts, "clear", 5).is_none() { return Err("no; dataset in memory has changed since last saved (add , clear)".into()); }
-            self.ds = read_csv(&path)?;
+            // C6: every type rio opens (.dta .sav .xlsx .csv .rds ...) through R; .csv also without R.
+            self.ds = match self.r_load(std::path::Path::new(&path)) {
+                Some(r) => { let mut d = r?; d.changed = false; d }
+                None if path.to_lowercase().ends_with(".csv") => { self.r_in_sync = false; read_csv(&path)? }
+                None => return Err("opening this file type needs R (Settings → Runtime); .csv opens without it".into()),
+            };
             t(format!("({} vars, {} obs)", self.ds.vars.len(), self.ds.nobs()));
         } else if c == "save" || (c == "export" && p.args.first().is_some_and(|a| a.starts_with("delim"))) || c == "outsheet" {
             self.need_data()?;
@@ -181,12 +229,20 @@ impl Interp {
             if path.is_empty() { path = self.ds.path.clone(); }
             if !path.contains('.') { path.push_str(".csv"); }
             if std::path::Path::new(&path).exists() && opt(&p.opts, "replace", 7).is_none() && path != self.ds.path { return Err(format!("file {path} already exists (add , replace)")); }
-            write_csv(&self.ds, &path)?;
+            // C6: any type rio writes, through R (labels kept when the data came in through R);
+            // .csv also without R.
+            let csv = path.to_lowercase().ends_with(".csv");
+            match self.r_with_data() {
+                Some(r) => r.export(std::path::Path::new(&path))?,
+                None if csv => write_csv(&self.ds, &path)?,
+                None => return Err("saving this file type needs R (Settings → Runtime); .csv saves without it".into()),
+            }
             self.ds.path = path.clone();
             self.ds.changed = false;
             t(format!("file {path} saved"));
         } else if c == "clear" {
             self.ds = Dataset::default();
+            self.r_in_sync = false;
         } else if is("describe", 1) {
             self.need_data()?;
             let vl = self.ds.varlist(&p.args)?;
@@ -849,8 +905,9 @@ mod tests {
 
     #[test]
     fn binary_logit_and_logistic_produce_estimation_tables() {
+        // the synthetic car data, so the test needs no R
         let mut interp = Interp::new();
-        interp.run("sysuse");
+        interp.ds = example_cars();
         let logit = interp.run("logit foreign weight");
         assert!(logit.lines.iter().any(|(_, s)| s.contains("Logistic regression")));
         assert!(logit.lines.iter().any(|(_, s)| s.contains("Pseudo R2")));
@@ -866,8 +923,9 @@ mod tests {
     fn summarize_uses_r() {
         let mut it = Interp::new();
         it.run("sysuse");
-        let o = it.run("summarize price");
+        let o = it.run("summarize bwt");
         assert!(it.r.is_some(), "private R started for summarize");
-        assert!(o.lines.iter().any(|(_, l)| l.contains("6802.135") && l.contains("2090.544")), "{:?}", o.lines.iter().map(|x| &x.1).collect::<Vec<_>>());
+        assert!(it.ds.label.contains("Low birth weight") && it.ds.vars.iter().any(|v| v.name == "smoke" && v.label == "Smoked during pregnancy"), "sysuse loads the labelled study");
+        assert!(o.lines.iter().any(|(_, l)| l.contains("2944.587") && l.contains("729.2143")), "{:?}", o.lines.iter().map(|x| &x.1).collect::<Vec<_>>());
     }
 }

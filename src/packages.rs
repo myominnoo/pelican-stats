@@ -73,7 +73,7 @@ pub fn restore(home: &std::path::Path, library: &std::path::Path, lock: &Lock) -
     let script = std::env::temp_dir().join(format!("pelican-bootstrap-{}.R", std::process::id()));
     std::fs::write(&script, BOOTSTRAP_R).map_err(|e| e.to_string())?;
     let mut cmd = crate::rbridge::rscript(home, library);
-    cmd.arg(&script).arg(library).arg(lock.snapshot().unwrap_or_default());
+    cmd.arg(&script).env("PELICAN_LIB", library).env("PELICAN_REPO", lock.snapshot().unwrap_or_default());
     cmd.args(lock.packages.values().map(|p| format!("{}={}", p.name, p.version)));
     let out = cmd.output().map_err(|e| format!("cannot start R: {e}"));
     let _ = std::fs::remove_file(&script);
@@ -120,7 +120,7 @@ mod tests {
         let pin = crate::runtime::RPin::shipped().unwrap();
         assert_eq!(lock.r.version, pin.r_version, "lock and R pin agree");
         assert_eq!(lock.snapshot_date(), Some("2026-12-01"));
-        for p in ["haven", "readr", "vctrs"] { assert!(lock.packages.contains_key(p), "{p} pinned"); }
+        for p in ["rio", "haven", "data.table", "readxl", "writexl"] { assert!(lock.packages.contains_key(p), "{p} pinned"); }
         assert!(!lock.packages.contains_key("jsonlite"), "only what is asked for, plus its dependencies");
         assert!(Lock::parse(&LOCK_JSON.replace("/cran/2026-12-01", "/cran/latest")).is_err(), "undated snapshot refused");
         assert!(Lock::parse("{}").is_err());
@@ -137,10 +137,11 @@ mod tests {
             crate::runtime::RStatus::Found(_) => crate::runtime::r_home(&root, &pin.r_version),
             _ => std::path::PathBuf::from("/Library/Frameworks/R.framework/Resources"),
         };
-        let lib = std::env::temp_dir().join(format!("pelican-pkgs-{}", std::process::id()));
+        // a space in the path, like the real "Application Support" folder
+        let lib = std::env::temp_dir().join(format!("pelican pkgs {}", std::process::id()));
         let got = super::restore(&home, &lib, &lock).expect("installs");
         assert_eq!(got.len(), lock.packages.len());
-        assert!(got.iter().any(|(n, v)| n == "haven" && v == "2.5.5"));
+        assert!(got.iter().any(|(n, v)| n == "haven" && v == "2.5.5") && got.iter().any(|(n, _)| n == "rio"));
         let t = std::time::Instant::now();
         super::restore(&home, &lib, &lock).expect("second run");
         println!("second run (nothing to do): {:?}", t.elapsed());

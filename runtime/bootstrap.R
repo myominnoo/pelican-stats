@@ -1,10 +1,13 @@
 # Install the locked R packages into the app's private library (docs/TASKS.md, B2).
-# Usage: Rscript --vanilla bootstrap.R <library> <snapshot-url> name=version ...
+# Usage: PELICAN_LIB=<library> PELICAN_REPO=<snapshot-url> Rscript --vanilla bootstrap.R name=version ...
+# (Paths go in the environment: R's start script splits arguments at spaces, and the app's
+# folder is under "Application Support".)
 # Binary packages only, from one dated snapshot, no other repository, no dependency guessing:
 # the lock already lists every dependency. Prints "OK <name> <version>" per package.
 args <- commandArgs(trailingOnly = TRUE)
-lib <- args[1]; repo <- args[2]
-want <- do.call(rbind, strsplit(args[-(1:2)], "=", fixed = TRUE))
+lib <- Sys.getenv("PELICAN_LIB"); repo <- Sys.getenv("PELICAN_REPO")
+if (!nzchar(lib) || !nzchar(repo)) stop("PELICAN_LIB and PELICAN_REPO must be set")
+want <- do.call(rbind, strsplit(args, "=", fixed = TRUE))
 dir.create(lib, recursive = TRUE, showWarnings = FALSE)
 .libPaths(lib)
 options(repos = c(CRAN = repo), install.packages.check.source = "no", timeout = 600)

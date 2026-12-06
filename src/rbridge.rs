@@ -50,7 +50,7 @@ pub fn session_info(root: &Path, version: &str, lock: &crate::packages::Lock) ->
 }
 
 /// The server and the Pelican R functions it serves (one file per command, runtime/pelican/).
-const SERVER_R: &str = concat!(include_str!("../runtime/pelican/summarize.R"), "\n", include_str!("../runtime/server.R"));
+const SERVER_R: &str = concat!(include_str!("../runtime/pelican/summarize.R"), "\n", include_str!("../runtime/pelican/io.R"), "\n", include_str!("../runtime/server.R"));
 const MARK: char = '\u{1e}';
 
 /// One R process kept open for the whole session (task C1). Commands go in over stdin and the
@@ -106,9 +106,27 @@ impl Session {
         crate::data::write_csv(ds, f.to_str().unwrap_or_default())?;
         self.load_csv(&f).map(|_| ())
     }
+    /// Open any file rio reads as the dataset in R (C6); returns (variables, observations).
+    pub fn import(&mut self, path: &Path) -> Result<(usize, usize), String> {
+        parse_shape(&self.eval(&format!("pelican_import(\"{}\")", r_path(path)))?)
+    }
+    /// Save the dataset in R to any file type rio writes (by extension).
+    pub fn export(&mut self, path: &Path) -> Result<(), String> {
+        self.eval(&format!("pelican_export(\"{}\")", r_path(path))).map(|_| ())
+    }
+    /// (name, variable label, number of value labels) for each variable.
+    pub fn varinfo(&mut self) -> Result<Vec<(String, String, usize)>, String> {
+        Ok(self.eval("pelican_varinfo()")?.lines().filter_map(|l| {
+            let mut f = l.split('\t');
+            Some((f.next()?.to_string(), f.next().unwrap_or("").to_string(), f.next().and_then(|n| n.trim().parse().ok()).unwrap_or(0)))
+        }).collect())
+    }
     /// The dataset's size in R: (variables, observations).
     pub fn shape(&mut self) -> Result<(usize, usize), String> { parse_shape(&self.eval("pelican_shape()")?) }
 }
+
+/// A path written inside an R string.
+fn r_path(p: &Path) -> String { p.display().to_string().replace('\\', "/").replace('"', "\\\"") }
 
 fn parse_shape(out: &str) -> Result<(usize, usize), String> {
     let mut w = out.split_whitespace().map(|n| n.parse::<usize>());
@@ -209,5 +227,34 @@ mod tests {
         println!("load {} x {}: {:?}", ds.vars.len(), ds.nobs(), t.elapsed());
         assert_eq!(r.shape().unwrap(), (7, 74));
         let _ = std::fs::remove_file(&csv);
+    }
+
+    /// Needs the private R with rio (C6): open a labelled .dta, save it as five types, open each again.
+    #[test]
+    #[ignore]
+    fn dta_roundtrip() {
+        let pin = crate::runtime::RPin::shipped().unwrap();
+        let root = crate::runtime::default_root();
+        let home = crate::runtime::r_home(&root, &pin.r_version);
+        let mut r = Session::start(&home, &private_library(&root, &pin.r_version)).unwrap();
+        let src = Path::new(env!("CARGO_MANIFEST_DIR")).join("bench/data/lowbwt.dta");
+        assert_eq!(r.import(&src).unwrap(), (11, 189));
+        let info = r.varinfo().unwrap();
+        let smoke = info.iter().find(|v| v.0 == "smoke").unwrap();
+        assert_eq!((smoke.1.as_str(), smoke.2), ("Smoked during pregnancy", 2), "labels read from .dta");
+        let dir = std::env::temp_dir().join(format!("pelican io {}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        for ext in ["dta", "sav", "csv", "xlsx", "rds"] {
+            let f = dir.join(format!("lowbwt.{ext}"));
+            r.import(&src).unwrap();
+            r.export(&f).unwrap_or_else(|e| panic!("save .{ext}: {e}"));
+            assert_eq!(r.import(&f).unwrap(), (11, 189), ".{ext} size");
+            if matches!(ext, "dta" | "sav" | "rds") {
+                let i = r.varinfo().unwrap();
+                let s = i.iter().find(|v| v.0 == "smoke").unwrap();
+                assert_eq!((s.1.as_str(), s.2), ("Smoked during pregnancy", 2), ".{ext} keeps labels");
+            }
+        }
+        let _ = std::fs::remove_dir_all(&dir);
     }
 }
