@@ -49,6 +49,49 @@ pub fn session_info(root: &Path, version: &str, lock: &crate::packages::Lock) ->
     vec![r, format!("Add-ons: snapshot {}: {}", lock.snapshot_date().unwrap_or("?"), pkgs.join(", "))]
 }
 
+const SERVER_R: &str = include_str!("../runtime/server.R");
+const MARK: char = '\u{1e}';
+
+/// One R process kept open for the whole session (task C1). Commands go in over stdin and the
+/// printed output comes back over stdout, so each call costs only the calculation itself.
+pub struct Session {
+    child: std::process::Child,
+    input: std::process::ChildStdin,
+    output: std::io::BufReader<std::process::ChildStdout>,
+}
+
+impl Session {
+    pub fn start(home: &Path, library: &Path) -> Result<Self, String> {
+        let script = std::env::temp_dir().join(format!("pelican-server-{}.R", std::process::id()));
+        std::fs::write(&script, SERVER_R).map_err(|e| e.to_string())?;
+        let mut child = rscript(home, library).arg(&script)
+            .stdin(std::process::Stdio::piped()).stdout(std::process::Stdio::piped()).stderr(std::process::Stdio::null())
+            .spawn().map_err(|e| format!("cannot start R: {e}"))?;
+        let input = child.stdin.take().ok_or("no stdin")?;
+        let output = std::io::BufReader::new(child.stdout.take().ok_or("no stdout")?);
+        Ok(Session { child, input, output })
+    }
+
+    /// Run R code; return what it printed, or R's error message.
+    pub fn eval(&mut self, code: &str) -> Result<String, String> {
+        use std::io::{BufRead, Write};
+        writeln!(self.input, "{code}\n{MARK}END").and_then(|_| self.input.flush()).map_err(|e| format!("R stopped: {e}"))?;
+        let mut out = String::new();
+        loop {
+            let mut line = String::new();
+            if self.output.read_line(&mut line).map_err(|e| e.to_string())? == 0 { return Err("R stopped".into()); }
+            if let Some(rest) = line.trim_end().strip_prefix(MARK) {
+                return if rest == "OK" { Ok(out) } else { Err(rest.trim_start_matches("ERR ").to_string()) };
+            }
+            out.push_str(&line);
+        }
+    }
+}
+
+impl Drop for Session {
+    fn drop(&mut self) { let _ = self.child.kill(); let _ = self.child.wait(); }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -93,5 +136,29 @@ mod tests {
         assert!(lines[0].starts_with("R 4.6.1 (private, "), "{}", lines[0]);
         assert!(lines[1].contains("haven 2.5.5,"), "{}", lines[1]);
         let _ = std::fs::remove_dir_all(&root);
+    }
+
+    /// Needs R: one process, many round trips.
+    #[test]
+    #[ignore]
+    fn roundtrip() {
+        let pin = crate::runtime::RPin::shipped().unwrap();
+        let root = crate::runtime::default_root();
+        let home = match crate::runtime::detect(&root, &pin) {
+            crate::runtime::RStatus::Found(_) => crate::runtime::r_home(&root, &pin.r_version),
+            _ => PathBuf::from("/Library/Frameworks/R.framework/Resources"),
+        };
+        let lib = private_library(&root, &pin.r_version);
+        let t = std::time::Instant::now();
+        let mut r = Session::start(&home, &lib).expect("R starts");
+        assert_eq!(r.eval("1 + 1").unwrap().trim(), "[1] 2");
+        println!("start + first answer: {:?}", t.elapsed());
+        r.eval("x <- c(2, 4, 6)").unwrap();
+        assert_eq!(r.eval("mean(x)").unwrap().trim(), "[1] 4", "state kept between calls");
+        assert!(r.eval("stop('boom')").unwrap_err().contains("boom"));
+        assert_eq!(r.eval("cat('still here\\n')").unwrap(), "still here\n", "survives an error");
+        let t = std::time::Instant::now();
+        for _ in 0..100 { r.eval("invisible(NULL)").unwrap(); }
+        println!("round trip: {:?} each", t.elapsed() / 100);
     }
 }
