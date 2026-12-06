@@ -1,7 +1,7 @@
 # Pelican Stats — Implementation tasks (tracker)
 
 Source: `docs/PLAN.md` (sections 6 and 7 are the decisions). Design: `docs/DESIGN.md`.
-Status: Phase A, S and B done; Phase C done (2026-12-05). M1–M2 done. Next: M3, then D1, after the owner says "proceed".
+Status: Phase A, S and B done; Phase C done (2026-12-05). M1–M3 done. Next: M4, then D1, after the owner says "proceed".
 
 ## Rules
 1. Do one task at a time. Do the tasks in the given order.
@@ -87,7 +87,7 @@ Rule (owner 2026-12-05): add R add-ons one at a time, only when a feature needs 
 |---|---|---|---|---|---|
 | M1 | [x] | F | Keep a list of named datasets in the app; one is active. `use`/`sysuse` add a dataset. | `src/frames.rs`, `src/commands.rs` | `cargo test frames::tests::list` |
 | M2 | [x] | F | Add commands `frame list`, `frame change`, `frame drop`, `frame rename`, `frame copy`. | `src/frames.rs`, `src/commands.rs` | `cargo test frames::tests::commands` |
-| M3 | [ ] | F | Add the "Datasets" panel above History: tree, active at the top, expand to see variables, click to make active. | `src/main.rs` | screenshot |
+| M3 | [x] | F | Add the "Datasets" panel above History: tree, active at the top, expand to see variables, click to make active. | `src/main.rs` | screenshot |
 | M4 | [ ] | F | Keep every dataset in R (`pelican_frames`); only the active one is copied to the app. | `runtime/pelican/frames.R`, `src/rbridge.rs`, `src/commands.rs` | `cargo test rbridge::tests::frames -- --ignored` (needs R) |
 
 ## Phase D — AI detection and use

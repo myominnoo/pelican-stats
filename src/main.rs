@@ -473,6 +473,33 @@ impl eframe::App for App {
         // ---------- Review (history) ----------
         egui::SidePanel::left("review").default_width(220.0).resizable(true).show_separator_line(false).frame(egui::Frame::NONE.fill(look::of(ctx.style().visuals.dark_mode).page).inner_margin(egui::Margin { left: 8, right: 8, top: 8, bottom: 8 })).show(ctx, |ui| {
             let mut run = None;
+            let column = ui.available_height();
+            // M3: Datasets panel. Every dataset in memory as a tree, the active one first (bold);
+            // expand to see its variables. Double-click a name to make it active (recorded as a command).
+            let mut insert = None;
+            look::card(ui, |ui| {
+                look::caption(ui, "Datasets");
+                egui::ScrollArea::vertical().id_salt("datasets").max_height((column * 0.4 - 40.0).max(60.0)).show(ui, |ui| {
+                    ui.spacing_mut().item_spacing.y = 2.0;
+                    let list = self.interp.frames.list(&self.interp.ds);
+                    if list.is_empty() { look::quiet(ui, "None yet. Type sysuse, or Open a file."); }
+                    for (name, d, on) in list {
+                        let head = RichText::new(format!("{name}  {}×{}{}", d.vars.len(), d.nobs(), if d.changed { " •" } else { "" }));
+                        let head = if on { head.strong().color(pl.txt) } else { head.color(pl.quiet) };
+                        let r = egui::CollapsingHeader::new(head).id_salt(("ds", name)).default_open(false).show(ui, |ui| {
+                            for v in &d.vars {
+                                let l = ui.add(egui::Label::new(RichText::new(&v.name).monospace()).sense(egui::Sense::click()))
+                                    .on_hover_text(if v.label.is_empty() { "Double-click to add to the command".to_string() } else { format!("{}\nDouble-click to add to the command", v.label) });
+                                if l.double_clicked() { insert = Some(v.name.clone()); }
+                            }
+                        });
+                        let h = r.header_response.on_hover_text(if on { format!("{}\n(active)", d.label) } else { format!("{}\nDouble-click to make it active", d.label) });
+                        if !on && h.double_clicked() { run = Some(format!("frame change {name}")); }
+                    }
+                });
+            });
+            if let Some(n) = insert { if !self.input.is_empty() && !self.input.ends_with(' ') { self.input.push(' '); } self.input.push_str(&n); self.input.push(' '); self.focus_cmd = true; }
+            ui.add_space(8.0);
             look::card(ui, |ui| {
             ui.set_min_height(ui.available_height());
             look::caption(ui, "History");
