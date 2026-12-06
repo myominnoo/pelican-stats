@@ -1,7 +1,7 @@
 # Pelican Stats — Implementation tasks (tracker)
 
 Source: `docs/PLAN.md` (sections 6 and 7 are the decisions). Design: `docs/DESIGN.md`.
-Status: Phase A, S and B done; C1–C4 done (2026-12-05). Next: C5, after the owner says "proceed".
+Status: Phase A, S and B done; C1–C5 done (2026-12-05). Next: C6, after the owner says "proceed".
 
 ## Rules
 1. Do one task at a time. Do the tasks in the given order.
@@ -79,7 +79,7 @@ Rule (owner 2026-12-05): add R add-ons one at a time, only when a feature needs 
 | C2 | [x] | F | Keep the dataset in R. Load the example data. Return the number of variables and observations. | `src/rbridge.rs`, `runtime/server.R` | `cargo test rbridge::tests::load_data -- --ignored` (needs R) |
 | C3 | [x] | F | Add the benchmark harness: a do-file, saved Stata output, a tolerance per value, a result file (pass/fail, largest difference, date, versions). | `tests/bench.rs`, `bench/README.md`, `bench/summarize/` | `cargo test bench::tests::harness` |
 | C4 | [x] | F | Run `summarize` in R with Stata rules (percentiles, variance). Show the output in Results. Return `r()` values. | `runtime/pelican/summarize.R`, `src/commands.rs` | `cargo test bench::tests::summarize -- --ignored` (needs R) — matches Stata 14.1 to 4e-16 |
-| C5 | [ ] | R | Send all R commands through one dispatch table. Do not change the output. | `src/commands.rs` | `cargo test` |
+| C5 | [x] | R | Send all R commands through one dispatch table. Do not change the output. | `src/commands.rs` | `cargo test` |
 | C6 | [ ] | F | Read and write `.dta` files with `haven`. Keep labels and formats. | `runtime/pelican/dta.R`, `src/commands.rs` | `cargo test bench::dta_roundtrip` (needs R) |
 
 ## Phase D — AI detection and use
@@ -134,4 +134,4 @@ Rule for E3 onward: when a result cannot be the same by design (random numbers, 
 Plan only. Do not divide into tasks until the owner asks.
 
 ## Next action
-Do task C5 only. Then stop and wait for "proceed".
+Do task C6 only. Then stop and wait for "proceed".

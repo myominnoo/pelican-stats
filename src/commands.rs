@@ -82,11 +82,35 @@ pub struct Interp {
     r_tried: bool,
 }
 
+/// summarize rows from R (runtime/pelican/summarize.R), laid out like the built-in table.
+fn r_summarize(r: &mut crate::rbridge::Session, vars: &[String]) -> Result<Vec<String>, String> {
+    let mut out = vec![];
+    for n in vars {
+        let s = r.summarize(n)?;
+        let g = |k: &str| s.get(k).copied().unwrap_or(f64::NAN);
+        out.push(if g("N") == 0.0 { format!("{:>12} │ {:>10}", short(n, 12), 0) }
+            else { format!("{:>12} │ {:>10} {} {} {} {}", short(n, 12), g("N") as usize, fw(g("mean"), 10), fw(g("sd"), 10), fw(g("min"), 10), fw(g("max"), 10)) });
+    }
+    Ok(out)
+}
+
 const RULE: &str = "─";
 fn rule(n: usize) -> String { RULE.repeat(n) }
 
 impl Interp {
     pub fn new() -> Self { Interp { ds: Dataset::default(), r: None, r_tried: false } }
+
+    /// The R route (C5): every command that R answers is listed here, with what it needs.
+    /// Returns the output lines, or None to fall back to the built-in maths (no R, or R failed,
+    /// or the command's options aren't done in R yet).
+    fn via_r(&mut self, cmd: &str, vars: &[String], supported: bool) -> Option<Vec<String>> {
+        if !supported { return None; }
+        let r = self.r_with_data()?;
+        match cmd {
+            "summarize" => r_summarize(r, vars).ok(),
+            _ => None,
+        }
+    }
 
     /// The private R with the current data in it, or None (not installed, or failed to start).
     fn r_with_data(&mut self) -> Option<&mut crate::rbridge::Session> {
@@ -188,22 +212,10 @@ impl Interp {
                 t(format!("{:>12} │ {:>10} {:>10} {:>10} {:>10} {:>10}", "Variable", "Obs", "Mean", "Std. dev.", "Min", "Max"));
                 t(format!("{}┼{}", rule(13), rule(56)));
             }
-            // C4: plain summarize of the whole sample runs in R (Stata rules); else the built-in maths.
-            let in_r = !detail && p.inr.is_none() && m.iter().all(|k| *k);
+            // R first (one route for every R-backed command, C5); the built-in maths when R can't answer.
             let names: Vec<String> = vl.iter().map(|&i| self.ds.vars[i].name.clone()).collect();
-            if in_r {
-                if let Some(r) = self.r_with_data() {
-                    let rows: Result<Vec<_>, String> = names.iter().map(|n| r.summarize(n)).collect();
-                    if let Ok(rows) = rows {
-                        for (n, s) in names.iter().zip(rows) {
-                            let g = |k: &str| s.get(k).copied().unwrap_or(f64::NAN);
-                            if g("N") == 0.0 { t(format!("{:>12} │ {:>10}", short(n, 12), 0)); continue; }
-                            t(format!("{:>12} │ {:>10} {} {} {} {}", short(n, 12), g("N") as usize, fw(g("mean"), 10), fw(g("sd"), 10), fw(g("min"), 10), fw(g("max"), 10)));
-                        }
-                        return Ok(());
-                    }
-                }
-            }
+            let whole = p.inr.is_none() && m.iter().all(|k| *k);
+            if let Some(lines) = self.via_r("summarize", &names, whole && !detail) { for l in lines { t(l); } return Ok(()); }
             for i in vl {
                 let v = &self.ds.vars[i];
                 let mut xs: Vec<f64> = match v.nums() { Some(x) => x.iter().zip(&m).filter(|(x, k)| **k && !x.is_nan()).map(|(x, _)| *x).collect(), None => vec![] };
