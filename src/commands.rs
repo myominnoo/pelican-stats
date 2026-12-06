@@ -3,7 +3,8 @@ use crate::data::*;
 use crate::expr::{self, Value};
 
 #[derive(Clone, Copy, PartialEq)]
-pub enum Kind { Cmd, Text, Err }
+/// `Banner` lines are "art\u{1f}key\u{1f}value", drawn in colour like a system-info screen.
+pub enum Kind { Cmd, Text, Err, Banner }
 
 #[derive(Clone)]
 pub enum Graph {

@@ -122,30 +122,46 @@ impl App {
         };
         let addons = lock.as_ref().map(|l| format!("{} pinned, snapshot {}", l.packages.len(), l.snapshot_date().unwrap_or("?"))).unwrap_or_default();
         let ai = a.ai_backends.get(a.ai_selected).map(|b| b.name.clone()).unwrap_or_else(|| "none found".into());
+        // Pelican drawn in characters, screenfetch style: art in the accent colour, keys bold.
         let logo = [
-            "        ▄▄▄▄          ",
-            "      ▄██████▄        ",
-            "     ███  ●  ██▄▄▄▄▄▄▄",
-            "     ████████████▀▀▀▀▀",
-            "      ▀██████▄        ",
-            "        ████████▄     ",
-            "       ███████████▌   ",
-            "        ▀███████▀     ",
-            "          █   █       ",
+            r"            .--.            ",
+            r"          .'  o `.__________",
+            r"         /    .------------'",
+            r"        :    /`~~~~~~~~~`   ",
+            r"        |   ;               ",
+            r"        :   '.              ",
+            r"      .-'`.   `.            ",
+            r"    .'     `-.  \           ",
+            r"   /  .ooo.   `. ;          ",
+            r"  ;  ooooooo    ||          ",
+            r"  :  `ooooo'    ;;          ",
+            r"   \           //           ",
+            r"    `.__   __.'/            ",
+            r"        `T'  T'             ",
+            r"        _|_ _|_             ",
         ];
-        let info = [
-            "Pelican Stats 1.0".to_string(),
-            "─────────────────────────────".to_string(),
-            "Purpose   Statistics and data analysis".to_string(),
-            format!("Engine    {engine}"),
-            format!("Add-ons   {addons}"),
-            "Data      none yet (type sysuse for an example)".to_string(),
-            format!("AI        {ai}"),
-            "Help      type help for the command list".to_string(),
-            String::new(),
+        let info: [(&str, String); 15] = [
+            ("", "pelican@stats".into()),
+            ("", "─────────────".into()),
+            ("Version", "Pelican Stats 1.0".into()),
+            ("Purpose", "Statistics and data analysis".into()),
+            ("Engine", engine),
+            ("Add-ons", addons),
+            ("Data", "none yet (type sysuse for an example)".into()),
+            ("AI", ai),
+            ("Commands", "Stata style; type help for the list".into()),
+            ("Suite", "Pelican (with Pelican Down)".into()),
+            ("", String::new()),
+            ("", String::new()),
+            ("", String::new()),
+            ("", String::new()),
+            ("", String::new()),
         ];
         a.log.push((Kind::Text, String::new()));
-        for (l, i) in logo.iter().zip(info.iter()) { a.log.push((Kind::Text, format!("{l}   {i}").trim_end().to_string())); }
+        for (l, (k, v)) in logo.iter().zip(info.iter()) {
+            let key = if k.is_empty() { String::new() } else { format!("{k}: ") };
+            a.log.push((Kind::Banner, format!("{l}  \u{1f}{key}\u{1f}{v}")));
+        }
         a.log.push((Kind::Text, String::new()));
         // B8: session information at the top of the log
         if let (Ok(pin), Ok(lock)) = (runtime::RPin::shipped(), packages::Lock::shipped()) {
@@ -541,7 +557,19 @@ impl eframe::App for App {
                 let font = FontId::monospace(self.text_size);
                 ui.spacing_mut().item_spacing.y = 0.0; // lines touch, like a terminal, so block art stays solid
                 for (k, l) in &self.log {
-                    let c = match k { Kind::Cmd => pl.cmd, Kind::Text => pl.txt, Kind::Err => pl.err };
+                    if *k == Kind::Banner {
+                        let mut parts = l.split('\u{1f}');
+                        let (art, key, val) = (parts.next().unwrap_or(""), parts.next().unwrap_or(""), parts.next().unwrap_or(""));
+                        let mut job = egui::text::LayoutJob::default();
+                        let fmt = |c: Color32, f: FontId| egui::TextFormat { font_id: f, color: c, ..Default::default() };
+                        job.append(art, 0.0, fmt(pl.accent, font.clone()));
+                        job.append(key, 0.0, fmt(pl.accent, font.clone()));
+                        let head = key.is_empty() && !val.starts_with('─') && !val.is_empty();
+                        job.append(val, 0.0, fmt(if head { pl.accent } else { pl.txt }, font.clone()));
+                        ui.add(egui::Label::new(job).wrap_mode(egui::TextWrapMode::Extend));
+                        continue;
+                    }
+                    let c = match k { Kind::Cmd => pl.cmd, Kind::Text => pl.txt, Kind::Err => pl.err, Kind::Banner => pl.accent };
                     let mut t = RichText::new(l).font(font.clone()).color(c);
                     if *k == Kind::Cmd { t = t.strong(); }
                     // wrap prose to the card width; keep table rows (with rules or bars) on one line
