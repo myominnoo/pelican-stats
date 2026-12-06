@@ -1,7 +1,7 @@
 # Pelican Stats — Implementation tasks (tracker)
 
 Source: `docs/PLAN.md` (sections 6 and 7 are the decisions). Design: `docs/DESIGN.md`.
-Status: A1–A9, Phase A, S done; Phase A, S, B and C1–C2 done (2026-12-05). Next: C3, after the owner says "proceed".
+Status: Phase A, S and B done; C1–C2 done (2026-12-05). Next: C3 (in progress: benchmark setup), after the owner says "proceed".
 
 ## Rules
 1. Do one task at a time. Do the tasks in the given order.
