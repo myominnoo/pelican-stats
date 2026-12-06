@@ -86,6 +86,8 @@ struct App {
     ai_result: Option<Receiver<Result<String, String>>>,
     show_ai: bool,
     last_graph: Option<Graph>,
+    /// Open the Data Editor once the next command (a frame change) has run.
+    open_browser_next: bool,
     /// Settings was open last frame (to bring it to the front once when it opens).
     settings_shown: bool,
     setup: setup_ui::Setup,
@@ -102,7 +104,7 @@ impl App {
             show_browser: false, selected_var: None, var_filter: String::new(), screenshot, frame: 0, focus_cmd: true, theme: 1, show_settings: false, settings_section: 0, text_size: TYPE_CODE,
             rscript_path, r_connected, r_status_detail,
             ai_backends, ai_selected: 0, ai_prompt: String::new(), ai_language: 0, ai_mode: false,
-            ai_status, ai_result: None, show_ai: false, last_graph: None, settings_shown: false, setup: setup_ui::Setup::new(),
+            ai_status, ai_result: None, show_ai: false, last_graph: None, open_browser_next: false, settings_shown: false, setup: setup_ui::Setup::new(),
         };
         if let Ok(dir) = std::env::current_dir() {
             if let Some(w) = project::check(&dir) { a.log.push((Kind::Err, w)); }
@@ -172,7 +174,7 @@ impl App {
         self.history.push((cmd, ok));
         self.hist_pos = None;
         if graph.is_some() { self.last_graph = graph.clone(); self.graph = graph; }
-        if browse { self.show_browser = true; }
+        if browse || std::mem::take(&mut self.open_browser_next) { self.show_browser = true; }
         if open_dialog { self.open_file(); }
         if self.log.len() > 20000 { self.log.drain(0..5000); }
     }
@@ -471,38 +473,61 @@ impl eframe::App for App {
         });
 
         // ---------- Review (history) ----------
-        egui::SidePanel::left("review").default_width(220.0).resizable(true).show_separator_line(false).frame(egui::Frame::NONE.fill(look::of(ctx.style().visuals.dark_mode).page).inner_margin(egui::Margin { left: 8, right: 8, top: 8, bottom: 8 })).show(ctx, |ui| {
+        egui::SidePanel::left("review").default_width(340.0).resizable(true).show_separator_line(false).frame(egui::Frame::NONE.fill(look::of(ctx.style().visuals.dark_mode).page).inner_margin(egui::Margin { left: 8, right: 8, top: 8, bottom: 8 })).show(ctx, |ui| {
             let mut run = None;
             let column = ui.available_height();
             // M3: Datasets panel. Every dataset in memory as a tree, the active one first (bold);
             // expand to see its variables. Double-click a name to make it active (recorded as a command).
             let mut insert = None;
             look::card(ui, |ui| {
-                look::caption(ui, "Datasets");
-                // full width, so the scroll bar sits at the card's right edge (thin, floating)
+                look::caption(ui, "Data");
                 ui.spacing_mut().scroll = egui::style::ScrollStyle::thin();
                 egui::ScrollArea::vertical().id_salt("datasets").auto_shrink([false, true]).max_height((column * 0.4 - 40.0).max(60.0)).show(ui, |ui| {
-                    ui.spacing_mut().item_spacing.y = 2.0;
+                    ui.spacing_mut().item_spacing.y = 0.0;
+                    let lp = look::of(ui.visuals().dark_mode);
                     let list = self.interp.frames.list(&self.interp.ds);
                     if list.is_empty() { look::quiet(ui, "None yet. Type sysuse, or Open a file."); }
                     for (name, d, on) in list {
-                        // the active dataset: bold, on a filled row (like the selected side row in Pelican Down)
-                        let head = RichText::new(format!("{name}  {}×{}{}", d.vars.len(), d.nobs(), if d.changed { " •" } else { "" }));
-                        let head = if on { head.font(bold(TYPE_BODY)).color(pl.txt) } else { head.color(pl.quiet) };
-                        let lp = look::of(ui.visuals().dark_mode);
-                        let r = egui::Frame::NONE.fill(if on { lp.sel } else { egui::Color32::TRANSPARENT }).corner_radius(7).inner_margin(egui::Margin::symmetric(4, 1)).show(ui, |ui| {
-                            ui.set_width(ui.available_width());
-                            let r = egui::CollapsingHeader::new(head).id_salt(("ds", name)).default_open(false).show(ui, |ui| {
-                                for v in &d.vars {
-                                    let l = ui.add(egui::Label::new(RichText::new(&v.name).monospace()).sense(egui::Sense::click()))
-                                        .on_hover_text(if v.label.is_empty() { "Double-click to add to the command".to_string() } else { format!("{}\nDouble-click to add to the command", v.label) });
-                                    if l.double_clicked() { insert = Some(v.name.clone()); }
-                                }
-                            });
-                            r
-                        }).inner;
-                        let h = r.header_response.on_hover_text(if on { format!("{}\n(active)", d.label) } else { format!("{}\nDouble-click to make it active", d.label) });
-                        if !on && h.double_clicked() { run = Some(format!("frame change {name}")); }
+                        // header row: ▸ name | [rows x columns] | table button (opens the Data Editor)
+                        let id = ui.make_persistent_id(("ds", name));
+                        let mut st = egui::collapsing_header::CollapsingState::load_with_default_open(ui.ctx(), id, false);
+                        let w = ui.available_width();
+                        let (row, resp) = ui.allocate_exact_size(egui::vec2(w, 26.0), egui::Sense::click());
+                        if on { ui.painter().rect_filled(row, 6.0, lp.sel); } else if resp.hovered() { ui.painter().rect_filled(row, 6.0, lp.hover); }
+                        let open = st.is_open();
+                        look::glyph(ui.painter(), row.left_center() + egui::vec2(10.0, 0.0), if open { "Down" } else { "Right" }, lp.quiet);
+                        let name_font = if on { bold(TYPE_BODY) } else { FontId::proportional(TYPE_BODY) };
+                        ui.painter().text(row.left_center() + egui::vec2(22.0, 0.0), egui::Align2::LEFT_CENTER, name, name_font, if on { pl.txt } else { pl.quiet });
+                        let size = format!("[{} rows x {} columns]", d.nobs(), d.vars.len());
+                        ui.painter().text(egui::pos2(row.left() + w * 0.38, row.center().y), egui::Align2::LEFT_CENTER, size, FontId::proportional(TYPE_SMALL), pl.quiet);
+                        let btn = egui::Rect::from_center_size(egui::pos2(row.right() - 14.0, row.center().y), egui::vec2(22.0, 22.0));
+                        let b = ui.interact(btn, id.with("view"), egui::Sense::click()).on_hover_text("View data table");
+                        if b.hovered() { ui.painter().rect_filled(btn, 5.0, lp.hover); }
+                        look::glyph(ui.painter(), btn.center(), "Types", lp.accent);
+                        if b.clicked() { run = Some(if on { "browse".to_string() } else { format!("frame change {name}") }); if !on { self.open_browser_next = true; } }
+                        let resp = resp.on_hover_text(if on { format!("{}\n(active)", d.label) } else { format!("{}\nDouble-click to make it active", d.label) });
+                        if resp.clicked() { st.toggle(ui); }
+                        if !on && resp.double_clicked() { run = Some(format!("frame change {name}")); }
+                        st.store(ui.ctx());
+                        // variables: name | first values | type [n]
+                        st.show_body_unindented(ui, |ui| {
+                            for v in &d.vars {
+                                let (r, vr) = ui.allocate_exact_size(egui::vec2(w, 22.0), egui::Sense::click());
+                                if vr.hovered() { ui.painter().rect_filled(r, 4.0, lp.hover); }
+                                let clip = |x0: f32, x1: f32| egui::Rect::from_min_max(egui::pos2(x0, r.top()), egui::pos2(x1, r.bottom()));
+                                let p = ui.painter();
+                                p.with_clip_rect(clip(r.left(), r.left() + w * 0.36)).text(r.left_center() + egui::vec2(22.0, 0.0), egui::Align2::LEFT_CENTER, &v.name, FontId::proportional(TYPE_SMALL), pl.txt);
+                                let n = d.nobs();
+                                let preview: Vec<String> = (0..n.min(12)).map(|i| if v.is_str() { format!("\"{}\"", v.cell(i)) } else { v.cell(i) }).collect();
+                                let kind = if v.is_str() { "chr" } else if v.nums().is_some_and(|x| x.iter().all(|y| y.is_nan() || y.fract() == 0.0)) { "int" } else { "dbl" };
+                                let tag = format!("{kind} [{n}]");
+                                let tag_w = 64.0;
+                                p.with_clip_rect(clip(r.left() + w * 0.38, r.right() - tag_w - 4.0)).text(egui::pos2(r.left() + w * 0.38, r.center().y), egui::Align2::LEFT_CENTER, preview.join(" "), FontId::monospace(TYPE_SMALL), pl.quiet);
+                                p.text(egui::pos2(r.right() - 4.0, r.center().y), egui::Align2::RIGHT_CENTER, tag, FontId::proportional(TYPE_SMALL), pl.quiet);
+                                let vr = vr.on_hover_text(if v.label.is_empty() { "Double-click to add to the command".to_string() } else { format!("{}\nDouble-click to add to the command", v.label) });
+                                if vr.double_clicked() { insert = Some(v.name.clone()); }
+                            }
+                        });
                     }
                 });
             });
@@ -514,7 +539,7 @@ impl eframe::App for App {
             egui::ScrollArea::vertical().stick_to_bottom(true).show(ui, |ui| {
                 for (i, (c, ok)) in self.history.iter().enumerate() {
                     let t = RichText::new(format!("{:>3}  {c}", i + 1)).monospace().color(if *ok { pl.txt } else { pl.err });
-                    let r = ui.add(egui::Label::new(t).sense(egui::Sense::click())).on_hover_text("Click to copy, double-click to run");
+                    let r = ui.add(egui::Label::new(t).truncate().sense(egui::Sense::click())).on_hover_text(format!("{c}\nClick to copy, double-click to run"));
                     if r.double_clicked() { run = Some(c.clone()); } else if r.clicked() { self.input = c.clone(); }
                 }
             });
@@ -533,7 +558,8 @@ impl eframe::App for App {
             look::caption(ui, "Variables");
             ui.add(egui::TextEdit::singleline(&mut self.var_filter).hint_text("🔍 Filter variables here"));
             let ds = &self.interp.ds;
-            egui::ScrollArea::vertical().id_salt("vl").max_height((column * 0.5 - 90.0).max(80.0)).show(ui, |ui| {
+            ui.spacing_mut().scroll = egui::style::ScrollStyle::thin();
+            egui::ScrollArea::vertical().id_salt("vl").auto_shrink([false, true]).max_height((column * 0.5 - 90.0).max(80.0)).show(ui, |ui| {
                 egui::Grid::new("vg").striped(true).spacing([12.0, 2.0]).num_columns(2).min_col_width(70.0).show(ui, |ui| {
                     ui.label(RichText::new("Name").font(bold(TYPE_SMALL)));
                     ui.label(RichText::new("Label").font(bold(TYPE_SMALL)));
