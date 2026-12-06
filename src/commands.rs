@@ -252,6 +252,25 @@ impl Interp {
             self.ds.path = path.clone();
             self.ds.changed = false;
             t(format!("file {path} saved"));
+        } else if c == "frame" || c == "frames" {
+            // M2: frame [list] | change <name> | drop <name> | rename <old> <new> | copy <from> <to>
+            let a: Vec<&str> = p.rest.split_whitespace().collect();
+            let sub = if c == "frames" { "list" } else { a.first().copied().unwrap_or("list") };
+            let arg = |i: usize| a.get(i).copied().ok_or_else(|| format!("frame {sub}: name missing"));
+            match sub {
+                "list" | "dir" => {
+                    t(format!("  {:<16} {:>6} {:>8}  {}", "Dataset", "Vars", "Obs", "Label"));
+                    for (n, d, on) in self.frames.list(&self.ds) {
+                        t(format!("{} {:<16} {:>6} {:>8}  {}{}", if on { "*" } else { " " }, n, d.vars.len(), d.nobs(), d.label, if d.changed { " (changed)" } else { "" }));
+                    }
+                    t("  * active".into());
+                }
+                "change" | "ch" => { self.frames.change(&mut self.ds, arg(1)?)?; self.r_in_sync = false; t(format!("(dataset {} is now active)", self.frames.active)); }
+                "drop" => { self.frames.drop(arg(1)?)?; }
+                "rename" => { self.frames.rename(arg(1)?, arg(2)?)?; }
+                "copy" => { self.frames.copy(&self.ds, arg(1)?, arg(2)?)?; }
+                other => return Err(format!("frame {other}: unknown; use list, change, drop, rename or copy")),
+            }
         } else if c == "clear" {
             self.ds = Dataset::default();
             self.r_in_sync = false;
@@ -887,6 +906,7 @@ pub fn ols_line(pts: &[[f64; 2]]) -> Option<(f64, f64)> {
 
 pub const HELP: &str = "Commands (abbreviations work, e.g. su, tab, reg):
   sysuse [lowbwt|infert]    load an example study (real data); stays with the others
+  frame list · frame change name · frame copy from to · frame rename old new · frame drop name
   use \"file.csv\" [, clear]  load a CSV file (use with no file opens a picker)
   save \"file.csv\" [, replace]   save the data as CSV
   describe [varlist]        list variables, types and labels

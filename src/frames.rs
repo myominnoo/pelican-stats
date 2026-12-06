@@ -42,6 +42,44 @@ impl Frames {
     }
 }
 
+impl Frames {
+    fn find(&self, name: &str) -> Option<usize> { self.others.iter().position(|(n, _)| n == name) }
+    fn exists(&self, name: &str) -> bool { name == self.active || self.find(name).is_some() }
+
+    /// Make `name` the active dataset (M2).
+    pub fn change(&mut self, active: &mut Dataset, name: &str) -> Result<(), String> {
+        if name == self.active { return Ok(()); }
+        let i = self.find(name).ok_or_else(|| format!("dataset {name} not found"))?;
+        let (n, d) = self.others.remove(i);
+        let old = std::mem::replace(active, d);
+        self.others.insert(0, (std::mem::replace(&mut self.active, n), old));
+        Ok(())
+    }
+    /// Remove a dataset that is not active (like Stata, the active one can't be dropped).
+    pub fn drop(&mut self, name: &str) -> Result<(), String> {
+        if name == self.active { return Err(format!("cannot drop the active dataset {name}; frame change to another first")); }
+        let i = self.find(name).ok_or_else(|| format!("dataset {name} not found"))?;
+        self.others.remove(i);
+        Ok(())
+    }
+    pub fn rename(&mut self, old: &str, new: &str) -> Result<(), String> {
+        let new = clean(new);
+        if self.exists(&new) { return Err(format!("dataset {new} already exists")); }
+        if old == self.active { self.active = new; return Ok(()); }
+        let i = self.find(old).ok_or_else(|| format!("dataset {old} not found"))?;
+        self.others[i].0 = new;
+        Ok(())
+    }
+    /// Copy a dataset under a new name; the copy is not active.
+    pub fn copy(&mut self, active: &Dataset, from: &str, to: &str) -> Result<(), String> {
+        let to = clean(to);
+        if self.exists(&to) { return Err(format!("dataset {to} already exists")); }
+        let d = if from == self.active { active.clone() } else { self.others[self.find(from).ok_or_else(|| format!("dataset {from} not found"))?].1.clone() };
+        self.others.insert(0, (to, d));
+        Ok(())
+    }
+}
+
 /// A dataset name from a file name: the stem, letters, digits and `_` only, not starting with a digit.
 pub fn name_from_path(path: &str) -> String {
     let stem = std::path::Path::new(path).file_stem().and_then(|s| s.to_str()).unwrap_or("data");
@@ -76,5 +114,26 @@ mod tests {
         assert_eq!(l[1].1.label, "A", "the first dataset is kept, not replaced");
         assert_eq!(name_from_path("/x/My data-2024.dta"), "My_data_2024");
         assert_eq!(name_from_path("2024.csv"), "_2024");
+    }
+
+    #[test]
+    fn commands() {
+        let mut f = Frames::default();
+        let mut active = Dataset::default();
+        let mk = |l: &str| { let mut d = crate::data::example_cars(); d.label = l.into(); d };
+        f.add(&mut active, mk("A"), "a");
+        f.add(&mut active, mk("B"), "b");
+        f.change(&mut active, "a").unwrap();
+        assert_eq!((f.active.as_str(), active.label.as_str()), ("a", "A"));
+        assert!(f.drop("a").is_err(), "active can't be dropped");
+        f.copy(&active, "a", "a_copy").unwrap();
+        assert!(f.copy(&active, "a", "b").is_err(), "name taken");
+        f.rename("b", "bee").unwrap();
+        f.drop("a_copy").unwrap();
+        assert!(f.change(&mut active, "nope").is_err());
+        let names: Vec<&str> = f.list(&active).iter().map(|x| x.0).collect();
+        assert_eq!(names, vec!["a", "bee"]);
+        f.change(&mut active, "bee").unwrap();
+        assert_eq!(active.label, "B");
     }
 }
