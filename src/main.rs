@@ -112,15 +112,41 @@ impl App {
                 }
             }
         }
-        for l in [
-            "  ___  ____  _     ___ ___   _   _  _",
-            " | _ \\| ___|| |   |_ _/ __| /_\\ | \\| |   Pelican Stats 1.0",
-            " |  _/| _|  | |__  | | (__ / _ \\| .` |   Statistics and data analysis",
-            " |_|  |____||____||___\\___/_/ \\_\\_|\\_|",
-            "",
-            "Type help for a list of commands, or sysuse to load example data.",
-            "",
-        ] { a.log.push((Kind::Text, l.into())); }
+        // Start banner, laid out like a system-info screen: a pelican on the left, facts on the right.
+        let pin = runtime::RPin::shipped().ok();
+        let lock = packages::Lock::shipped().ok();
+        let engine = match (&pin, a.setup.ready()) {
+            (Some(p), true) => format!("R {} (private)", p.r_version),
+            (Some(p), false) => format!("R {} (set up in Settings → Runtime)", p.r_version),
+            _ => "R (not pinned)".into(),
+        };
+        let addons = lock.as_ref().map(|l| format!("{} pinned, snapshot {}", l.packages.len(), l.snapshot_date().unwrap_or("?"))).unwrap_or_default();
+        let ai = a.ai_backends.get(a.ai_selected).map(|b| b.name.clone()).unwrap_or_else(|| "none found".into());
+        let logo = [
+            "        ▄▄▄▄          ",
+            "      ▄██████▄        ",
+            "     ███  ●  ██▄▄▄▄▄▄▄",
+            "     ████████████▀▀▀▀▀",
+            "      ▀██████▄        ",
+            "        ████████▄     ",
+            "       ███████████▌   ",
+            "        ▀███████▀     ",
+            "          █   █       ",
+        ];
+        let info = [
+            "Pelican Stats 1.0".to_string(),
+            "─────────────────────────────".to_string(),
+            "Purpose   Statistics and data analysis".to_string(),
+            format!("Engine    {engine}"),
+            format!("Add-ons   {addons}"),
+            "Data      none yet (type sysuse for an example)".to_string(),
+            format!("AI        {ai}"),
+            "Help      type help for the command list".to_string(),
+            String::new(),
+        ];
+        a.log.push((Kind::Text, String::new()));
+        for (l, i) in logo.iter().zip(info.iter()) { a.log.push((Kind::Text, format!("{l}   {i}").trim_end().to_string())); }
+        a.log.push((Kind::Text, String::new()));
         // B8: session information at the top of the log
         if let (Ok(pin), Ok(lock)) = (runtime::RPin::shipped(), packages::Lock::shipped()) {
             for l in rbridge::session_info(&runtime::default_root(), &pin.r_version, &lock) { a.log.push((Kind::Text, l)); }
@@ -513,12 +539,13 @@ impl eframe::App for App {
             ui.set_min_size(ui.available_size());
             egui::ScrollArea::both().auto_shrink([false, false]).stick_to_bottom(true).show(ui, |ui| {
                 let font = FontId::monospace(self.text_size);
+                ui.spacing_mut().item_spacing.y = 0.0; // lines touch, like a terminal, so block art stays solid
                 for (k, l) in &self.log {
                     let c = match k { Kind::Cmd => pl.cmd, Kind::Text => pl.txt, Kind::Err => pl.err };
                     let mut t = RichText::new(l).font(font.clone()).color(c);
                     if *k == Kind::Cmd { t = t.strong(); }
                     // wrap prose to the card width; keep table rows (with rules or bars) on one line
-                    let table = l.contains(['|', '│', '─', '┼', '-']) && l.trim_start().len() < l.len().max(1) || l.contains(['│', '─', '┼']);
+                    let table = l.contains(['|', '│', '─', '┼', '-']) && l.trim_start().len() < l.len().max(1) || l.contains(['│', '─', '┼', '█', '▀', '▄']);
                     ui.add(egui::Label::new(t).wrap_mode(if table { egui::TextWrapMode::Extend } else { egui::TextWrapMode::Wrap }));
                 }
             });
