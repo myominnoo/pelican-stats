@@ -49,7 +49,8 @@ pub fn session_info(root: &Path, version: &str, lock: &crate::packages::Lock) ->
     vec![r, format!("Add-ons: snapshot {}: {}", lock.snapshot_date().unwrap_or("?"), pkgs.join(", "))]
 }
 
-const SERVER_R: &str = include_str!("../runtime/server.R");
+/// The server and the Pelican R functions it serves (one file per command, runtime/pelican/).
+const SERVER_R: &str = concat!(include_str!("../runtime/pelican/summarize.R"), "\n", include_str!("../runtime/server.R"));
 const MARK: char = '\u{1e}';
 
 /// One R process kept open for the whole session (task C1). Commands go in over stdin and the
@@ -93,6 +94,17 @@ impl Session {
     pub fn load_csv(&mut self, path: &Path) -> Result<(usize, usize), String> {
         let p = path.display().to_string().replace('\\', "/").replace('"', "\\\"");
         parse_shape(&self.eval(&format!("pelican_load_csv(\"{p}\")"))?)
+    }
+    /// `summarize` of one variable in R (C4): N, mean, sd, min, max, sum, Var.
+    pub fn summarize(&mut self, var: &str) -> Result<std::collections::BTreeMap<String, f64>, String> {
+        let out = self.eval(&format!("pelican_summarize(\"{}\")", var.replace('"', "")))?;
+        Ok(out.lines().filter_map(|l| { let (k, v) = l.split_once('=')?; Some((k.to_string(), v.trim().parse().unwrap_or(f64::NAN))) }).collect())
+    }
+    /// Send the app's dataset to R (written as CSV to a temporary file).
+    pub fn push(&mut self, ds: &crate::data::Dataset) -> Result<(), String> {
+        let f = std::env::temp_dir().join(format!("pelican-data-{}.csv", std::process::id()));
+        crate::data::write_csv(ds, f.to_str().unwrap_or_default())?;
+        self.load_csv(&f).map(|_| ())
     }
     /// The dataset's size in R: (variables, observations).
     pub fn shape(&mut self) -> Result<(usize, usize), String> { parse_shape(&self.eval("pelican_shape()")?) }

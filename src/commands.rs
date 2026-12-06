@@ -74,13 +74,34 @@ fn opt<'a>(opts: &'a str, name: &str, min: usize) -> Option<&'a str> {
     None
 }
 
-pub struct Interp { pub ds: Dataset }
+pub struct Interp {
+    pub ds: Dataset,
+    /// The private R, started the first time a command needs it (Phase C). None when R is not
+    /// set up; then the built-in maths answers instead.
+    r: Option<crate::rbridge::Session>,
+    r_tried: bool,
+}
 
 const RULE: &str = "─";
 fn rule(n: usize) -> String { RULE.repeat(n) }
 
 impl Interp {
-    pub fn new() -> Self { Interp { ds: Dataset::default() } }
+    pub fn new() -> Self { Interp { ds: Dataset::default(), r: None, r_tried: false } }
+
+    /// The private R with the current data in it, or None (not installed, or failed to start).
+    fn r_with_data(&mut self) -> Option<&mut crate::rbridge::Session> {
+        if !self.r_tried {
+            self.r_tried = true;
+            let pin = crate::runtime::RPin::shipped().ok()?;
+            let root = crate::runtime::default_root();
+            if matches!(crate::runtime::detect(&root, &pin), crate::runtime::RStatus::Found(_)) {
+                self.r = crate::rbridge::Session::start(&crate::runtime::r_home(&root, &pin.r_version), &crate::rbridge::private_library(&root, &pin.r_version)).ok();
+            }
+        }
+        let ds = &self.ds;
+        let ok = self.r.as_mut().map(|r| r.push(ds).is_ok()).unwrap_or(false);
+        if ok { self.r.as_mut() } else { None }
+    }
 
     fn sample(&self, p: &Parsed) -> Result<Vec<bool>, String> {
         let n = self.ds.nobs();
@@ -166,6 +187,22 @@ impl Interp {
             if !detail {
                 t(format!("{:>12} │ {:>10} {:>10} {:>10} {:>10} {:>10}", "Variable", "Obs", "Mean", "Std. dev.", "Min", "Max"));
                 t(format!("{}┼{}", rule(13), rule(56)));
+            }
+            // C4: plain summarize of the whole sample runs in R (Stata rules); else the built-in maths.
+            let in_r = !detail && p.inr.is_none() && m.iter().all(|k| *k);
+            let names: Vec<String> = vl.iter().map(|&i| self.ds.vars[i].name.clone()).collect();
+            if in_r {
+                if let Some(r) = self.r_with_data() {
+                    let rows: Result<Vec<_>, String> = names.iter().map(|n| r.summarize(n)).collect();
+                    if let Ok(rows) = rows {
+                        for (n, s) in names.iter().zip(rows) {
+                            let g = |k: &str| s.get(k).copied().unwrap_or(f64::NAN);
+                            if g("N") == 0.0 { t(format!("{:>12} │ {:>10}", short(n, 12), 0)); continue; }
+                            t(format!("{:>12} │ {:>10} {} {} {} {}", short(n, 12), g("N") as usize, fw(g("mean"), 10), fw(g("sd"), 10), fw(g("min"), 10), fw(g("max"), 10)));
+                        }
+                        return Ok(());
+                    }
+                }
             }
             for i in vl {
                 let v = &self.ds.vars[i];
@@ -809,5 +846,16 @@ mod tests {
         let logistic = interp.run("logistic foreign weight");
         assert!(logistic.lines.iter().any(|(_, s)| s.contains("Odds ratio")));
         assert!(!logistic.lines.iter().any(|(k, _)| *k == Kind::Err));
+    }
+
+    /// Needs the private R (Settings → Runtime): plain summarize goes through R.
+    #[test]
+    #[ignore]
+    fn summarize_uses_r() {
+        let mut it = Interp::new();
+        it.run("sysuse");
+        let o = it.run("summarize price");
+        assert!(it.r.is_some(), "private R started for summarize");
+        assert!(o.lines.iter().any(|(_, l)| l.contains("6802.135") && l.contains("2090.544")), "{:?}", o.lines.iter().map(|x| &x.1).collect::<Vec<_>>());
     }
 }

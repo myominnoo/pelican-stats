@@ -85,4 +85,30 @@ mod tests {
         let out = concat!(env!("CARGO_MANIFEST_DIR"), "/bench/data/cars.csv");
         crate::data::write_csv(&crate::data::example_cars(), out).unwrap();
     }
+
+    /// C4, needs R: `summarize` in R against Stata 14.1's numbers; the result is logged.
+    #[test]
+    #[ignore]
+    fn summarize() {
+        let base = Path::new(env!("CARGO_MANIFEST_DIR")).join("bench");
+        let expected = read_values(&std::fs::read_to_string(base.join("summarize/expected.txt")).unwrap());
+        let pin = crate::runtime::RPin::shipped().unwrap();
+        let root = crate::runtime::default_root();
+        let home = match crate::runtime::detect(&root, &pin) {
+            crate::runtime::RStatus::Found(_) => crate::runtime::r_home(&root, &pin.r_version),
+            _ => std::path::PathBuf::from("/Library/Frameworks/R.framework/Resources"),
+        };
+        let mut r = crate::rbridge::Session::start(&home, &crate::rbridge::private_library(&root, &pin.r_version)).unwrap();
+        r.load_csv(&base.join("data/cars.csv")).unwrap();
+        let t = std::time::Instant::now();
+        let mut got = BTreeMap::new();
+        for v in ["price", "mpg", "rep", "weight", "length", "foreign"] {
+            for (k, x) in r.summarize(v).unwrap() { got.insert(format!("{v}_{k}"), x); }
+        }
+        println!("summarize 6 variables in R: {:?}", t.elapsed());
+        let o = compare(&expected, &got, 1e-9);
+        record(&base, "summarize", &o).unwrap();
+        println!("max relative difference from Stata: {:e}", o.max_rel_diff);
+        assert!(o.pass, "{:?}", o.problems);
+    }
 }
