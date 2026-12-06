@@ -1,4 +1,5 @@
 mod ai;
+mod bench;
 mod commands;
 mod data;
 mod download;
