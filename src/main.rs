@@ -266,8 +266,8 @@ impl eframe::App for App {
         // ---------- title bar, as Pelican Down chrome.rs top(): mark, name, menus, divider, page title · controls ----------
         let title_dark = ctx.style().visuals.dark_mode;
         let title_pl = palette(title_dark);
-        egui::TopBottomPanel::top("title").exact_height(TITLE_BAR_HEIGHT)
-            .frame(egui::Frame::NONE.fill(title_pl.chrome).stroke(egui::Stroke::new(1.0_f32, title_pl.separator)))
+        egui::TopBottomPanel::top("title").exact_height(TITLE_BAR_HEIGHT).show_separator_line(false)
+            .frame(egui::Frame::NONE.fill(title_pl.chrome))
             .show(ctx, |ui| {
             look::set_tight(ui, true);
             ui.style_mut().text_styles.insert(TextStyle::Body, FontId::new(TYPE_BODY, egui::FontFamily::Proportional));
