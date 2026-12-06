@@ -87,7 +87,7 @@ Goal: a command answers as fast as Stata's for normal data. Rules:
 Expected latency: start-up 1–2 s one time (hidden behind the window); simple commands (summarize, tabulate on ~100k rows) ~5–50 ms; model fitting depends on the data, like in Stata.
 
 ## 9. Example data (owner decision 2026-12-05)
-`sysuse` loads the classic low birth weight study (Hosmer & Lemeshow; MASS::birthwt, Baystate Medical Center 1986, 189 mothers), with variable and value labels (`bench/data/make_lowbwt.R`). Later candidates: survival::pbc or survival::lung (survival), infert (case-control), NHANES (large data).
+`sysuse` loads the classic low birth weight study (Hosmer & Lemeshow; MASS::birthwt, Baystate Medical Center 1986, 189 mothers), with variable and value labels (`bench/data/make_lowbwt.R`). Also shipped: `sysuse infert` (infertility after abortion, matched case-control, Trichopoulos 1976; datasets::infert, 248 women; `bench/data/make_infert.R`). Later candidates: survival::pbc or survival::lung (survival), NHANES (large data).
 
 ## 10. Many datasets in memory (owner request 2026-12-05; ASD-STE100)
 Requirement, rewritten:

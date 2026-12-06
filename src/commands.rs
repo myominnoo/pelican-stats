@@ -100,8 +100,11 @@ fn r_summarize(r: &mut crate::rbridge::Session, vars: &[String]) -> Result<Vec<S
     Ok(out)
 }
 
-/// The low birth weight study shipped with the app (bench/data/make_lowbwt.R).
-const LOWBWT_DTA: &[u8] = include_bytes!("../bench/data/lowbwt.dta");
+/// Example studies shipped with the app (bench/data/make_*.R): name, labelled .dta, title.
+const EXAMPLES: [(&str, &[u8], &str); 2] = [
+    ("lowbwt", include_bytes!("../bench/data/lowbwt.dta"), "Low birth weight study (Hosmer & Lemeshow, 1986)"),
+    ("infert", include_bytes!("../bench/data/infert.dta"), "Infertility after abortion, case-control (Trichopoulos, 1976)"),
+];
 
 const RULE: &str = "─";
 fn rule(n: usize) -> String { RULE.repeat(n) }
@@ -203,12 +206,16 @@ impl Interp {
         if is("help", 1) {
             for l in HELP.lines() { t(l.to_string()); }
         } else if c == "sysuse" || c == "example" {
-            // M1: a new dataset in memory; the others stay. C6: the classic low birth weight study (MASS::birthwt, real data) through R;
-            // the synthetic car data only when R is not set up.
-            let f = std::env::temp_dir().join("pelican-lowbwt.dta");
-            let loaded = std::fs::write(&f, LOWBWT_DTA).ok().and_then(|_| self.r_load(&f));
+            // M1: a new dataset in memory; the others stay. Example studies shipped with the app
+            // (real data, labelled): `sysuse` = lowbwt, `sysuse infert`. Synthetic cars without R.
+            let which = p.args.first().map(|a| a.to_lowercase()).unwrap_or_else(|| "lowbwt".into());
+            let Some(&(base, bytes, label)) = EXAMPLES.iter().find(|e| e.0 == which) else {
+                return Err(format!("example {which} not found; examples: {}", EXAMPLES.iter().map(|e| e.0).collect::<Vec<_>>().join(", ")));
+            };
+            let f = std::env::temp_dir().join(format!("pelican-{base}.dta"));
+            let loaded = std::fs::write(&f, bytes).ok().and_then(|_| self.r_load(&f));
             let (ds, base) = match loaded {
-                Some(Ok(mut ds)) => { ds.path = "lowbwt (example)".into(); ds.label = "Low birth weight study (Hosmer & Lemeshow, 1986)".into(); ds.changed = false; (ds, "lowbwt") }
+                Some(Ok(mut ds)) => { ds.path = format!("{base} (example)"); ds.label = label.into(); ds.changed = false; (ds, base) }
                 _ => { self.r_in_sync = false; (example_cars(), "cars") }
             };
             let name = self.frames.add(&mut self.ds, ds, base);
@@ -879,7 +886,7 @@ pub fn ols_line(pts: &[[f64; 2]]) -> Option<(f64, f64)> {
 }
 
 pub const HELP: &str = "Commands (abbreviations work, e.g. su, tab, reg):
-  sysuse                    load the built-in example car data
+  sysuse [lowbwt|infert]    load an example study (real data); stays with the others
   use \"file.csv\" [, clear]  load a CSV file (use with no file opens a picker)
   save \"file.csv\" [, replace]   save the data as CSV
   describe [varlist]        list variables, types and labels
@@ -931,6 +938,12 @@ mod tests {
         let o = it.run("summarize bwt");
         assert!(it.r.is_some(), "private R started for summarize");
         assert!(it.ds.label.contains("Low birth weight") && it.ds.vars.iter().any(|v| v.name == "smoke" && v.label == "Smoked during pregnancy"), "sysuse loads the labelled study");
+        // M1 with two real studies: both stay in memory, the newest is active
+        it.run("sysuse infert");
+        assert_eq!((it.ds.nobs(), it.frames.active.as_str()), (248, "infert"));
+        let names: Vec<&str> = it.frames.list(&it.ds).iter().map(|x| x.0).collect();
+        assert_eq!(names, vec!["infert", "lowbwt"]);
+        assert!(it.run("sysuse nothere").lines.iter().any(|(_, l)| l.contains("examples: lowbwt, infert")));
         assert!(o.lines.iter().any(|(_, l)| l.contains("2944.587") && l.contains("729.2143")), "{:?}", o.lines.iter().map(|x| &x.1).collect::<Vec<_>>());
     }
 }

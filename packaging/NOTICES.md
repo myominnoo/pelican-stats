@@ -15,6 +15,8 @@ Installed from a fixed CRAN snapshot (task B1). Each package keeps its own licen
 ## Example data
 Low birth weight study, from the R package MASS (`birthwt`; Venables & Ripley; GPL-2 | GPL-3). Original source: Hosmer, D.W. and Lemeshow, S. (1989) Applied Logistic Regression. Wiley. Data collected at Baystate Medical Center, Springfield, MA, 1986.
 
+Infertility after abortion study, from base R (`datasets::infert`; GPL-2 | GPL-3). Original source: Trichopoulos et al. (1976) Br. J. of Obst. and Gynaec. 83, 645-650.
+
 ## Fonts
 - Figtree — SIL Open Font License 1.1 (`assets/fonts/OFL-Figtree.txt`).
 - JetBrains Mono — SIL Open Font License 1.1 (`assets/fonts/OFL-JetBrainsMono.txt`).
