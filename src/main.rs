@@ -602,8 +602,13 @@ impl eframe::App for App {
             ui.spacing_mut().interact_size.y = 20.0;
             let column = ui.available_height();
             look::card(ui, |ui| {
-            look::caption(ui, "Variables");
-            ui.add(egui::TextEdit::singleline(&mut self.var_filter).hint_text("🔍 Filter variables here"));
+            // title row: "Variables" on the left, the filter box on the right
+            ui.horizontal(|ui| {
+                look::caption(ui, "Variables");
+                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                    ui.add(egui::TextEdit::singleline(&mut self.var_filter).hint_text("Filter ...").desired_width(ui.available_width().min(130.0)));
+                });
+            });
             let ds = &self.interp.ds;
             ui.spacing_mut().scroll = egui::style::ScrollStyle::thin();
             egui::ScrollArea::vertical().id_salt("vl").auto_shrink([false, true]).max_height((column * 0.5 - 90.0).max(80.0)).show(ui, |ui| {
@@ -628,15 +633,24 @@ impl eframe::App for App {
             ui.set_min_height(ui.available_height());
             look::caption(ui, "Properties");
             egui::ScrollArea::vertical().id_salt("props-scroll").auto_shrink([false, false]).max_height(ui.available_height()).show(ui, |ui| {
-            egui::Grid::new("props").num_columns(2).spacing([12.0, 4.0]).max_col_width(150.0).show(ui, |ui| {
-                let ds = &self.interp.ds;
-                ui.label(RichText::new("Variable").font(bold(TYPE_SMALL))); ui.end_row();
-                if let Some(v) = self.selected_var.and_then(|i| ds.vars.get(i)) {
-                    for (k, val) in [("Name", v.name.clone()), ("Label", v.label.clone()), ("Type", v.type_name()), ("Format", if v.is_str() { "%s".into() } else { "%9.0g".into() })] {
-                        ui.label(k); ui.add(egui::Label::new(val.as_str()).truncate()); ui.end_row();
-                    }
+            // "Variable" shows the clicked variable; until one is clicked, a quiet hint instead of an
+            // empty bold heading. "Data" is the active dataset. Both headings are small quiet captions.
+            let ds = &self.interp.ds;
+            let sub = |ui: &mut egui::Ui, t: &str| { ui.add_space(4.0); ui.label(RichText::new(t).size(TYPE_SMALL).strong().color(pl.quiet)); };
+            sub(ui, "Variable");
+            match self.selected_var.and_then(|i| ds.vars.get(i)) {
+                Some(v) => {
+                    egui::Grid::new("props-var").num_columns(2).spacing([12.0, 4.0]).max_col_width(150.0).show(ui, |ui| {
+                        for (k, val) in [("Name", v.name.clone()), ("Label", v.label.clone()), ("Type", v.type_name()), ("Format", if v.is_str() { "%s".into() } else { "%9.0g".into() })] {
+                            ui.label(k); ui.add(egui::Label::new(val.as_str()).truncate()).on_hover_text(val.as_str()); ui.end_row();
+                        }
+                    });
                 }
-                ui.label(RichText::new("Data").font(bold(TYPE_SMALL))); ui.end_row();
+                None => { look::quiet(ui, "Click a variable to see its details."); }
+            }
+            ui.add_space(6.0);
+            sub(ui, "Data");
+            egui::Grid::new("props").num_columns(2).spacing([12.0, 4.0]).max_col_width(150.0).show(ui, |ui| {
                 for (k, val) in [("Source", ds.path.clone()), ("Label", ds.label.clone()), ("Variables", ds.vars.len().to_string()), ("Observations", ds.nobs().to_string())] {
                     ui.label(k); ui.add(egui::Label::new(val.as_str()).truncate()).on_hover_text(val.as_str()); ui.end_row();
                 }
