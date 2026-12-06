@@ -4,6 +4,7 @@ mod commands;
 mod data;
 mod download;
 mod expr;
+mod frames;
 /// Pelican suite look: Pelican Down's own `src/look.rs`, used directly (not a copy), so both apps
 /// always look the same. Needs the pelican-down repository beside this one (~/Documents/GitHub).
 #[path = "../../pelican-down/src/look.rs"]

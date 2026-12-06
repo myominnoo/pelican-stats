@@ -75,7 +75,10 @@ fn opt<'a>(opts: &'a str, name: &str, min: usize) -> Option<&'a str> {
 }
 
 pub struct Interp {
+    /// The active dataset.
     pub ds: Dataset,
+    /// The other datasets in memory, and the active one's name (M1).
+    pub frames: crate::frames::Frames,
     /// The private R, started the first time a command needs it (Phase C). None when R is not
     /// set up; then the built-in maths answers instead.
     r: Option<crate::rbridge::Session>,
@@ -104,7 +107,7 @@ const RULE: &str = "─";
 fn rule(n: usize) -> String { RULE.repeat(n) }
 
 impl Interp {
-    pub fn new() -> Self { Interp { ds: Dataset::default(), r: None, r_tried: false, r_in_sync: false } }
+    pub fn new() -> Self { Interp { ds: Dataset::default(), frames: Default::default(), r: None, r_tried: false, r_in_sync: false } }
 
     /// The R route (C5): every command that R answers is listed here, with what it needs.
     /// Returns the output lines, or None to fall back to the built-in maths (no R, or R failed,
@@ -200,28 +203,30 @@ impl Interp {
         if is("help", 1) {
             for l in HELP.lines() { t(l.to_string()); }
         } else if c == "sysuse" || c == "example" {
-            if !self.ds.vars.is_empty() && self.ds.changed && opt(&p.opts, "clear", 5).is_none() { return Err("no; dataset in memory has changed since last saved (add , clear)".into()); }
-            // C6: the classic low birth weight study (MASS::birthwt, real data) through R;
+            // M1: a new dataset in memory; the others stay. C6: the classic low birth weight study (MASS::birthwt, real data) through R;
             // the synthetic car data only when R is not set up.
             let f = std::env::temp_dir().join("pelican-lowbwt.dta");
             let loaded = std::fs::write(&f, LOWBWT_DTA).ok().and_then(|_| self.r_load(&f));
-            match loaded {
-                Some(Ok(mut ds)) => { ds.path = "lowbwt (example)".into(); ds.label = "Low birth weight study (Hosmer & Lemeshow, 1986)".into(); ds.changed = false; self.ds = ds; }
-                _ => { self.ds = example_cars(); self.r_in_sync = false; }
-            }
+            let (ds, base) = match loaded {
+                Some(Ok(mut ds)) => { ds.path = "lowbwt (example)".into(); ds.label = "Low birth weight study (Hosmer & Lemeshow, 1986)".into(); ds.changed = false; (ds, "lowbwt") }
+                _ => { self.r_in_sync = false; (example_cars(), "cars") }
+            };
+            let name = self.frames.add(&mut self.ds, ds, base);
+            t(format!("(dataset {name} is now active)"));
             t(format!("({})", self.ds.label));
         } else if c == "use" || (c == "import" && p.args.first().is_some_and(|a| a.starts_with("delim"))) || c == "insheet" {
             let path = if c == "import" { p.rest.splitn(2, ' ').nth(1).unwrap_or("").trim() } else { p.rest.trim() };
             let path = path.trim_matches('"').to_string();
             if path.is_empty() { o.open_dialog = true; return Ok(()); }
-            if !self.ds.vars.is_empty() && self.ds.changed && opt(&p.opts, "clear", 5).is_none() { return Err("no; dataset in memory has changed since last saved (add , clear)".into()); }
             // C6: every type rio opens (.dta .sav .xlsx .csv .rds ...) through R; .csv also without R.
-            self.ds = match self.r_load(std::path::Path::new(&path)) {
+            let ds = match self.r_load(std::path::Path::new(&path)) {
                 Some(r) => { let mut d = r?; d.changed = false; d }
                 None if path.to_lowercase().ends_with(".csv") => { self.r_in_sync = false; read_csv(&path)? }
                 None => return Err("opening this file type needs R (Settings → Runtime); .csv opens without it".into()),
             };
-            t(format!("({} vars, {} obs)", self.ds.vars.len(), self.ds.nobs()));
+            // M1: a new dataset in memory, named after the file; the others stay
+            let name = self.frames.add(&mut self.ds, ds, &crate::frames::name_from_path(&path));
+            t(format!("({} vars, {} obs; dataset {name} is now active)", self.ds.vars.len(), self.ds.nobs()));
         } else if c == "save" || (c == "export" && p.args.first().is_some_and(|a| a.starts_with("delim"))) || c == "outsheet" {
             self.need_data()?;
             let mut path = if c == "export" { p.rest.splitn(2, ' ').nth(1).unwrap_or("").trim().to_string() } else { p.rest.trim().to_string() };
