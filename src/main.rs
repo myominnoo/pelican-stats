@@ -479,20 +479,28 @@ impl eframe::App for App {
             let mut insert = None;
             look::card(ui, |ui| {
                 look::caption(ui, "Datasets");
-                egui::ScrollArea::vertical().id_salt("datasets").max_height((column * 0.4 - 40.0).max(60.0)).show(ui, |ui| {
+                // full width, so the scroll bar sits at the card's right edge (thin, floating)
+                ui.spacing_mut().scroll = egui::style::ScrollStyle::thin();
+                egui::ScrollArea::vertical().id_salt("datasets").auto_shrink([false, true]).max_height((column * 0.4 - 40.0).max(60.0)).show(ui, |ui| {
                     ui.spacing_mut().item_spacing.y = 2.0;
                     let list = self.interp.frames.list(&self.interp.ds);
                     if list.is_empty() { look::quiet(ui, "None yet. Type sysuse, or Open a file."); }
                     for (name, d, on) in list {
+                        // the active dataset: bold, on a filled row (like the selected side row in Pelican Down)
                         let head = RichText::new(format!("{name}  {}×{}{}", d.vars.len(), d.nobs(), if d.changed { " •" } else { "" }));
-                        let head = if on { head.strong().color(pl.txt) } else { head.color(pl.quiet) };
-                        let r = egui::CollapsingHeader::new(head).id_salt(("ds", name)).default_open(false).show(ui, |ui| {
-                            for v in &d.vars {
-                                let l = ui.add(egui::Label::new(RichText::new(&v.name).monospace()).sense(egui::Sense::click()))
-                                    .on_hover_text(if v.label.is_empty() { "Double-click to add to the command".to_string() } else { format!("{}\nDouble-click to add to the command", v.label) });
-                                if l.double_clicked() { insert = Some(v.name.clone()); }
-                            }
-                        });
+                        let head = if on { head.font(bold(TYPE_BODY)).color(pl.txt) } else { head.color(pl.quiet) };
+                        let lp = look::of(ui.visuals().dark_mode);
+                        let r = egui::Frame::NONE.fill(if on { lp.sel } else { egui::Color32::TRANSPARENT }).corner_radius(7).inner_margin(egui::Margin::symmetric(4, 1)).show(ui, |ui| {
+                            ui.set_width(ui.available_width());
+                            let r = egui::CollapsingHeader::new(head).id_salt(("ds", name)).default_open(false).show(ui, |ui| {
+                                for v in &d.vars {
+                                    let l = ui.add(egui::Label::new(RichText::new(&v.name).monospace()).sense(egui::Sense::click()))
+                                        .on_hover_text(if v.label.is_empty() { "Double-click to add to the command".to_string() } else { format!("{}\nDouble-click to add to the command", v.label) });
+                                    if l.double_clicked() { insert = Some(v.name.clone()); }
+                                }
+                            });
+                            r
+                        }).inner;
                         let h = r.header_response.on_hover_text(if on { format!("{}\n(active)", d.label) } else { format!("{}\nDouble-click to make it active", d.label) });
                         if !on && h.double_clicked() { run = Some(format!("frame change {name}")); }
                     }
