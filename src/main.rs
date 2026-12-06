@@ -654,6 +654,7 @@ impl eframe::App for App {
             egui::ScrollArea::both().auto_shrink([false, false]).stick_to_bottom(true).show(ui, |ui| {
                 let font = FontId::monospace(self.text_size);
                 ui.spacing_mut().item_spacing.y = 0.0; // lines touch, like a terminal, so block art stays solid
+                ui.style_mut().interaction.selectable_labels = true; // select and copy results (drag across lines, Cmd+C)
                 for (k, l) in &self.log {
                     if *k == Kind::Banner {
                         let mut parts = l.split('\u{1f}');
@@ -882,8 +883,20 @@ fn main() -> eframe::Result<()> {
 
 const LOGO_PNG: &[u8] = include_bytes!("../assets/logo/pelican-stats.png");
 
+/// The logo as RGBA. The file has no transparency (black outside its rounded corners), so the
+/// corners are cut to a rounded square here: no black shows on the title bar or the Dock.
 fn logo_rgba() -> Option<(u32, u32, Vec<u8>)> {
-    let img = image::load_from_memory(LOGO_PNG).ok()?.to_rgba8();
+    let mut img = image::load_from_memory(LOGO_PNG).ok()?.to_rgba8();
+    let (w, h) = (img.width() as f32, img.height() as f32);
+    let r = w.min(h) * 0.2; // corner radius
+    for (x, y, p) in img.enumerate_pixels_mut() {
+        let (fx, fy) = (x as f32 + 0.5, y as f32 + 0.5);
+        let cx = fx.clamp(r, w - r);
+        let cy = fy.clamp(r, h - r);
+        let d = ((fx - cx).powi(2) + (fy - cy).powi(2)).sqrt();
+        let a = (r - d + 0.5).clamp(0.0, 1.0); // 1 inside, smooth edge
+        p[3] = (p[3] as f32 * a) as u8;
+    }
     Some((img.width(), img.height(), img.into_raw()))
 }
 
