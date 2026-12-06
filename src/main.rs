@@ -16,6 +16,7 @@ mod platform {
     }
 }
 mod packages;
+mod project;
 mod rbridge;
 mod runtime;
 mod settings;
@@ -101,6 +102,7 @@ impl App {
             ai_backends, ai_selected: 0, ai_prompt: String::new(), ai_language: 0, ai_mode: false,
             ai_status, ai_result: None, show_ai: false, last_graph: None, settings_shown: false, setup: setup_ui::Setup::new(),
         };
+        if let Some(w) = std::env::current_dir().ok().and_then(|d| project::check(&d)) { a.log.push((Kind::Err, w)); }
         for l in [
             "  ___  ____  _     ___ ___   _   _  _",
             " | _ \\| ___|| |   |_ _/ __| /_\\ | \\| |   Pelican Stats 1.0",
@@ -244,6 +246,14 @@ impl eframe::App for App {
                     if ui.button("Open data…").clicked() { ui.close_menu(); self.open_file(); }
                     if ui.button("Save data as…").clicked() { ui.close_menu(); self.save_file(); }
                     if ui.button("Example dataset").clicked() { ui.close_menu(); self.submit("sysuse, clear".into()); }
+                    if ui.button("Remember R versions in this folder").on_hover_text("Write pelican-project.json: R version and add-on snapshot, so a different runtime warns later").clicked() {
+                        ui.close_menu();
+                        let dir = std::env::current_dir().unwrap_or_default();
+                        match project::record(&dir) {
+                            Ok(()) => self.log.push((Kind::Text, format!("Saved {} in {}", project::FILE, dir.display()))),
+                            Err(e) => self.log.push((Kind::Err, e)),
+                        }
+                    }
                     ui.separator();
                     if ui.button("Clear results").clicked() { ui.close_menu(); self.log.clear(); }
                     if ui.button("Quit").clicked() { ctx.send_viewport_cmd(egui::ViewportCommand::Close); }
