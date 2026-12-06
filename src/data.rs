@@ -26,7 +26,13 @@ impl Var {
     }
     pub fn type_name(&self) -> String {
         match &self.col {
-            Col::Num(v) => if v.iter().all(|x| x.is_nan() || x.fract() == 0.0) { "int".into() } else { "float".into() },
+            // Stata storage types (owner: Stata names, R underneath). Whole numbers get the smallest
+            // Stata integer type that holds them; others are double (R keeps every number as double).
+            Col::Num(v) => {
+                let whole = v.iter().all(|x| x.is_nan() || x.fract() == 0.0);
+                let (lo, hi) = v.iter().filter(|x| !x.is_nan()).fold((0.0_f64, 0.0_f64), |(a, b), &x| (a.min(x), b.max(x)));
+                if !whole { "double" } else if lo >= -127.0 && hi <= 100.0 { "byte" } else if lo >= -32767.0 && hi <= 32740.0 { "int" } else if lo >= -2147483647.0 && hi <= 2147483620.0 { "long" } else { "double" }.into()
+            }
             Col::Str(v) => format!("str{}", v.iter().map(|s| s.len()).max().unwrap_or(1).max(1)),
         }
     }

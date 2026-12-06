@@ -88,6 +88,8 @@ struct App {
     last_graph: Option<Graph>,
     /// Open the Data Editor once the next command (a frame change) has run.
     open_browser_next: bool,
+    /// Data panel: (dataset, new name being typed).
+    renaming: Option<(String, String)>,
     /// Settings was open last frame (to bring it to the front once when it opens).
     settings_shown: bool,
     setup: setup_ui::Setup,
@@ -104,7 +106,7 @@ impl App {
             show_browser: false, selected_var: None, var_filter: String::new(), screenshot, frame: 0, focus_cmd: true, theme: 1, show_settings: false, settings_section: 0, text_size: TYPE_CODE,
             rscript_path, r_connected, r_status_detail,
             ai_backends, ai_selected: 0, ai_prompt: String::new(), ai_language: 0, ai_mode: false,
-            ai_status, ai_result: None, show_ai: false, last_graph: None, open_browser_next: false, settings_shown: false, setup: setup_ui::Setup::new(),
+            ai_status, ai_result: None, show_ai: false, last_graph: None, open_browser_next: false, renaming: None, settings_shown: false, setup: setup_ui::Setup::new(),
         };
         if let Ok(dir) = std::env::current_dir() {
             if let Some(w) = project::check(&dir) { a.log.push((Kind::Err, w)); }
@@ -474,7 +476,7 @@ impl eframe::App for App {
 
         // ---------- Review (history) ----------
         egui::SidePanel::left("review").default_width(340.0).resizable(true).show_separator_line(false).frame(egui::Frame::NONE.fill(look::of(ctx.style().visuals.dark_mode).page).inner_margin(egui::Margin { left: 8, right: 8, top: 8, bottom: 8 })).show(ctx, |ui| {
-            let mut run = None;
+            let mut run: Vec<String> = vec![];
             let column = ui.available_height();
             // M3: Datasets panel. Every dataset in memory as a tree, the active one first (bold);
             // expand to see its variables. Double-click a name to make it active (recorded as a command).
@@ -488,26 +490,74 @@ impl eframe::App for App {
                     let list = self.interp.frames.list(&self.interp.ds);
                     if list.is_empty() { look::quiet(ui, "None yet. Type sysuse, or Open a file."); }
                     for (name, d, on) in list {
-                        // header row: ▸ name | [rows x columns] | table button (opens the Data Editor)
+                        // header row: ▸ name | [rows x columns] | (on hover) rename, save, delete | table
+                        // Click the row to make the dataset active; click the arrow to show its variables.
+                        // Every action runs a command, so History (and a do-file) records it.
                         let id = ui.make_persistent_id(("ds", name));
                         let mut st = egui::collapsing_header::CollapsingState::load_with_default_open(ui.ctx(), id, false);
                         let w = ui.available_width();
                         let (row, resp) = ui.allocate_exact_size(egui::vec2(w, 26.0), egui::Sense::click());
-                        if on { ui.painter().rect_filled(row, 6.0, lp.sel); } else if resp.hovered() { ui.painter().rect_filled(row, 6.0, lp.hover); }
-                        let open = st.is_open();
-                        look::glyph(ui.painter(), row.left_center() + egui::vec2(10.0, 0.0), if open { "Down" } else { "Right" }, lp.quiet);
-                        let name_font = if on { bold(TYPE_BODY) } else { FontId::proportional(TYPE_BODY) };
-                        ui.painter().text(row.left_center() + egui::vec2(22.0, 0.0), egui::Align2::LEFT_CENTER, name, name_font, if on { pl.txt } else { pl.quiet });
+                        let hot = ui.rect_contains_pointer(row);
+                        if on { ui.painter().rect_filled(row, 6.0, lp.sel); } else if hot { ui.painter().rect_filled(row, 6.0, lp.hover); }
+                        let arrow = egui::Rect::from_center_size(row.left_center() + egui::vec2(10.0, 0.0), egui::vec2(18.0, 22.0));
+                        if ui.interact(arrow, id.with("arrow"), egui::Sense::click()).clicked() { st.toggle(ui); }
+                        look::glyph(ui.painter(), arrow.center(), if st.is_open() { "Down" } else { "Right" }, lp.quiet);
+                        let renaming = self.renaming.as_ref().is_some_and(|(n, _)| n == name);
+                        if renaming {
+                            let edit = egui::Rect::from_min_max(row.left_top() + egui::vec2(20.0, 2.0), egui::pos2(row.left() + w * 0.5, row.bottom() - 2.0));
+                            let buf = &mut self.renaming.as_mut().unwrap().1;
+                            let te = ui.put(edit, egui::TextEdit::singleline(buf).font(FontId::proportional(TYPE_BODY)));
+                            te.request_focus();
+                            if te.lost_focus() {
+                                let (old, new) = self.renaming.take().unwrap();
+                                if ui.input(|i| i.key_pressed(egui::Key::Enter)) && !new.trim().is_empty() && new.trim() != old { run.push(format!("frame rename {old} {}", new.trim())); }
+                            }
+                        } else {
+                            let name_font = if on { bold(TYPE_BODY) } else { FontId::proportional(TYPE_BODY) };
+                            ui.painter().text(row.left_center() + egui::vec2(22.0, 0.0), egui::Align2::LEFT_CENTER, name, name_font, if on { pl.txt } else { pl.quiet });
+                        }
                         let size = format!("[{} rows x {} columns]", d.nobs(), d.vars.len());
                         ui.painter().text(egui::pos2(row.left() + w * 0.38, row.center().y), egui::Align2::LEFT_CENTER, size, FontId::proportional(TYPE_SMALL), pl.quiet);
-                        let btn = egui::Rect::from_center_size(egui::pos2(row.right() - 14.0, row.center().y), egui::vec2(22.0, 22.0));
-                        let b = ui.interact(btn, id.with("view"), egui::Sense::click()).on_hover_text("View data table");
-                        if b.hovered() { ui.painter().rect_filled(btn, 5.0, lp.hover); }
-                        look::glyph(ui.painter(), btn.center(), "Types", lp.accent);
-                        if b.clicked() { run = Some(if on { "browse".to_string() } else { format!("frame change {name}") }); if !on { self.open_browser_next = true; } }
-                        let resp = resp.on_hover_text(if on { format!("{}\n(active)", d.label) } else { format!("{}\nDouble-click to make it active", d.label) });
-                        if resp.clicked() { st.toggle(ui); }
-                        if !on && resp.double_clicked() { run = Some(format!("frame change {name}")); }
+                        // icon buttons, right to left: table (always), then delete, save, rename (on hover)
+                        let mut x = row.right() - 14.0;
+                        let mut icon = |ui: &mut egui::Ui, key: &str, tip: &str, draw: &dyn Fn(&egui::Painter, egui::Pos2, egui::Color32)| -> bool {
+                            let r = egui::Rect::from_center_size(egui::pos2(x, row.center().y), egui::vec2(22.0, 22.0));
+                            x -= 24.0;
+                            let b = ui.interact(r, id.with(key), egui::Sense::click()).on_hover_text(tip);
+                            if b.hovered() { ui.painter().rect_filled(r, 5.0, lp.card); }
+                            draw(ui.painter(), r.center(), if key == "view" { lp.accent } else { lp.ink });
+                            b.clicked()
+                        };
+                        if icon(ui, "view", "View data table", &|p, c, k| look::glyph(p, c, "Types", k)) {
+                            if !on { run.push(format!("frame change {name}")); self.open_browser_next = true; } else { run.push("browse".into()); }
+                        }
+                        if hot && !renaming {
+                            if icon(ui, "drop", "Delete this dataset from memory", &|p, c, k| look::glyph(p, c, "Delete", k)) {
+                                // Stata can't drop the active frame: make another one active first
+                                if on {
+                                    match self.interp.frames.others.first() {
+                                        Some((other, _)) => { run.push(format!("frame change {other}")); run.push(format!("frame drop {name}")); }
+                                        None => run.push("clear".into()),
+                                    }
+                                } else { run.push(format!("frame drop {name}")); }
+                            }
+                            if icon(ui, "save", "Save as a file (.dta, .csv, .xlsx, .sav, .rds)", &|p, c, k| look::glyph(p, c, "Lower", k)) {
+                                let base = if d.path.contains('.') && !d.path.contains("(example)") { std::path::Path::new(&d.path).file_name().and_then(|f| f.to_str()).unwrap_or(name).to_string() } else { format!("{name}.dta") };
+                                if let Some(f) = rfd::FileDialog::new().set_file_name(&base).add_filter("Stata", &["dta"]).add_filter("CSV", &["csv"]).add_filter("Excel", &["xlsx"]).add_filter("SPSS", &["sav"]).add_filter("R", &["rds"]).save_file() {
+                                    if !on { run.push(format!("frame change {name}")); }
+                                    run.push(format!("save \"{}\", replace", f.display()));
+                                }
+                            }
+                            if icon(ui, "rename", "Rename", &|p, c, k| {
+                                // a small pencil
+                                let s = egui::Stroke::new(1.25_f32, k);
+                                p.line_segment([c + egui::vec2(-5.0, 5.0), c + egui::vec2(4.0, -4.0)], s);
+                                p.line_segment([c + egui::vec2(2.0, -6.0), c + egui::vec2(6.0, -2.0)], s);
+                                p.line_segment([c + egui::vec2(-5.0, 5.0), c + egui::vec2(-6.0, 6.5)], s);
+                            }) { self.renaming = Some((name.to_string(), name.to_string())); }
+                        }
+                        let resp = resp.on_hover_text(if on { format!("{}\n(active)", d.label) } else { format!("{}\nClick to make it active", d.label) });
+                        if !on && resp.clicked() && !renaming { run.push(format!("frame change {name}")); }
                         st.store(ui.ctx());
                         // variables: name | first values | type [n]
                         st.show_body_unindented(ui, |ui| {
@@ -519,8 +569,7 @@ impl eframe::App for App {
                                 p.with_clip_rect(clip(r.left(), r.left() + w * 0.36)).text(r.left_center() + egui::vec2(22.0, 0.0), egui::Align2::LEFT_CENTER, &v.name, FontId::proportional(TYPE_SMALL), pl.txt);
                                 let n = d.nobs();
                                 let preview: Vec<String> = (0..n.min(12)).map(|i| if v.is_str() { format!("\"{}\"", v.cell(i)) } else { v.cell(i) }).collect();
-                                let kind = if v.is_str() { "chr" } else if v.nums().is_some_and(|x| x.iter().all(|y| y.is_nan() || y.fract() == 0.0)) { "int" } else { "dbl" };
-                                let tag = format!("{kind} [{n}]");
+                                let tag = format!("{} [{n}]", v.type_name());
                                 let tag_w = 64.0;
                                 p.with_clip_rect(clip(r.left() + w * 0.38, r.right() - tag_w - 4.0)).text(egui::pos2(r.left() + w * 0.38, r.center().y), egui::Align2::LEFT_CENTER, preview.join(" "), FontId::monospace(TYPE_SMALL), pl.quiet);
                                 p.text(egui::pos2(r.right() - 4.0, r.center().y), egui::Align2::RIGHT_CENTER, tag, FontId::proportional(TYPE_SMALL), pl.quiet);
@@ -540,11 +589,11 @@ impl eframe::App for App {
                 for (i, (c, ok)) in self.history.iter().enumerate() {
                     let t = RichText::new(format!("{:>3}  {c}", i + 1)).monospace().color(if *ok { pl.txt } else { pl.err });
                     let r = ui.add(egui::Label::new(t).truncate().sense(egui::Sense::click())).on_hover_text(format!("{c}\nClick to copy, double-click to run"));
-                    if r.double_clicked() { run = Some(c.clone()); } else if r.clicked() { self.input = c.clone(); }
+                    if r.double_clicked() { run.push(c.clone()); } else if r.clicked() { self.input = c.clone(); }
                 }
             });
             });
-            if let Some(c) = run { self.submit(c); }
+            for c in run { self.submit(c); }
         });
 
         // ---------- Variables + Properties ----------
