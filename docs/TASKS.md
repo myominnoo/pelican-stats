@@ -1,7 +1,7 @@
 # Pelican Stats — Implementation tasks (tracker)
 
 Source: `docs/PLAN.md` (sections 6 and 7 are the decisions). Design: `docs/DESIGN.md`.
-Status: A1–A9, Phase A, S done; Phase A, S, B and C1 done (2026-12-05). Next: C2, after the owner says "proceed".
+Status: A1–A9, Phase A, S done; Phase A, S, B and C1–C2 done (2026-12-05). Next: C3, after the owner says "proceed".
 
 ## Rules
 1. Do one task at a time. Do the tasks in the given order.
@@ -76,7 +76,7 @@ Rule (owner 2026-12-05): add R add-ons one at a time, only when a feature needs 
 | # | St | Type | Task | Files | Verify |
 |---|---|---|---|---|---|
 | C1 | [x] | F | Keep one R process open. Send code, read printed output (line protocol, no add-on). Measured: start + first answer 0.13 s, round trip 0.05 ms. | `src/rbridge.rs`, `runtime/server.R` | `cargo test rbridge::tests::roundtrip -- --ignored` (needs R) |
-| C2 | [ ] | F | Keep the dataset in R. Load the example data. Return the number of variables and observations. | `src/rbridge.rs`, `runtime/server.R` | `cargo test rbridge::load_data` (needs R) |
+| C2 | [x] | F | Keep the dataset in R. Load the example data. Return the number of variables and observations. | `src/rbridge.rs`, `runtime/server.R` | `cargo test rbridge::tests::load_data -- --ignored` (needs R) |
 | C3 | [ ] | F | Add the benchmark harness: a do-file, saved Stata output, a tolerance per value, a result file (pass/fail, largest difference, date, versions). | `tests/bench.rs`, `bench/README.md`, `bench/summarize/` | `cargo test bench::harness` |
 | C4 | [ ] | F | Run `summarize` in R with Stata rules (percentiles, variance). Show the output in Results. Return `r()` values. | `runtime/pelican/summarize.R`, `src/commands.rs` | `cargo test bench::summarize` (needs R) |
 | C5 | [ ] | R | Send all R commands through one dispatch table. Do not change the output. | `src/commands.rs` | `cargo test` |
@@ -134,4 +134,4 @@ Rule for E3 onward: when a result cannot be the same by design (random numbers, 
 Plan only. Do not divide into tasks until the owner asks.
 
 ## Next action
-Do task C2 only. Then stop and wait for "proceed".
+Do task C3 only. Then stop and wait for "proceed".

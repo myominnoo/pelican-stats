@@ -88,6 +88,21 @@ impl Session {
     }
 }
 
+impl Session {
+    /// Load a CSV file as the dataset kept inside R; returns (variables, observations).
+    pub fn load_csv(&mut self, path: &Path) -> Result<(usize, usize), String> {
+        let p = path.display().to_string().replace('\\', "/").replace('"', "\\\"");
+        parse_shape(&self.eval(&format!("pelican_load_csv(\"{p}\")"))?)
+    }
+    /// The dataset's size in R: (variables, observations).
+    pub fn shape(&mut self) -> Result<(usize, usize), String> { parse_shape(&self.eval("pelican_shape()")?) }
+}
+
+fn parse_shape(out: &str) -> Result<(usize, usize), String> {
+    let mut w = out.split_whitespace().map(|n| n.parse::<usize>());
+    match (w.next(), w.next()) { (Some(Ok(v)), Some(Ok(n))) => Ok((v, n)), _ => Err(format!("unexpected answer from R: {out}")) }
+}
+
 impl Drop for Session {
     fn drop(&mut self) { let _ = self.child.kill(); let _ = self.child.wait(); }
 }
@@ -160,5 +175,27 @@ mod tests {
         let t = std::time::Instant::now();
         for _ in 0..100 { r.eval("invisible(NULL)").unwrap(); }
         println!("round trip: {:?} each", t.elapsed() / 100);
+    }
+
+    /// Needs R: the example data goes into R and its size comes back.
+    #[test]
+    #[ignore]
+    fn load_data() {
+        let pin = crate::runtime::RPin::shipped().unwrap();
+        let root = crate::runtime::default_root();
+        let home = match crate::runtime::detect(&root, &pin) {
+            crate::runtime::RStatus::Found(_) => crate::runtime::r_home(&root, &pin.r_version),
+            _ => PathBuf::from("/Library/Frameworks/R.framework/Resources"),
+        };
+        let mut r = Session::start(&home, &private_library(&root, &pin.r_version)).unwrap();
+        assert_eq!(r.shape().unwrap(), (0, 0), "no data yet");
+        let ds = crate::data::example_cars();
+        let csv = std::env::temp_dir().join(format!("pelican-cars-{}.csv", std::process::id()));
+        crate::data::write_csv(&ds, csv.to_str().unwrap()).unwrap();
+        let t = std::time::Instant::now();
+        assert_eq!(r.load_csv(&csv).unwrap(), (ds.vars.len(), ds.nobs()));
+        println!("load {} x {}: {:?}", ds.vars.len(), ds.nobs(), t.elapsed());
+        assert_eq!(r.shape().unwrap(), (7, 74));
+        let _ = std::fs::remove_file(&csv);
     }
 }
