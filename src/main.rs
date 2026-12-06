@@ -412,7 +412,7 @@ impl eframe::App for App {
             ui.horizontal(|ui| {
                 ui.label(RichText::new(std::env::current_dir().map(|p| p.display().to_string()).unwrap_or_default()).size(TYPE_SMALL));
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                    ui.label(RichText::new(format!("Vars: {}   Obs: {}{}", ds.vars.len(), ds.nobs(), if ds.changed { "   (modified)" } else { "" })).size(TYPE_SMALL));
+                    ui.label(RichText::new(format!("Datasets: {}   Vars: {}   Obs: {}{}", self.interp.frames.list(ds).len(), ds.vars.len(), ds.nobs(), if ds.changed { "   (modified)" } else { "" })).size(TYPE_SMALL));
                     ui.separator();
                     let (text, tip, ok) = self.setup.status_line();
                     let col = if ok { pal(ui.ctx()).success } else { pal(ui.ctx()).quiet };
