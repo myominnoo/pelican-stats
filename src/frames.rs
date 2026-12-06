@@ -9,6 +9,8 @@ pub struct Frames {
     pub active: String,
     /// The other datasets, newest first.
     pub others: Vec<(String, Dataset)>,
+    /// Display order: the order datasets were loaded. Switching doesn't move them.
+    pub order: Vec<String>,
 }
 
 impl Frames {
@@ -30,14 +32,17 @@ impl Frames {
             self.others.insert(0, (old_name, old));
         }
         self.active = name.clone();
+        self.order.push(name.clone());
         name
     }
 
-    /// Every dataset, active first: (name, variables, observations, active).
+    /// Every dataset in load order (fixed; the active one stays where it is): (name, data, active).
     pub fn list<'a>(&'a self, active: &'a Dataset) -> Vec<(&'a str, &'a Dataset, bool)> {
-        let mut v = vec![];
-        if !self.active.is_empty() { v.push((self.active.as_str(), active, true)); }
-        v.extend(self.others.iter().map(|(n, d)| (n.as_str(), d, false)));
+        let mut v: Vec<(&str, &Dataset, bool)> = self.order.iter().filter_map(|n| {
+            if *n == self.active { Some((n.as_str(), active, true)) } else { self.others.iter().find(|(m, _)| m == n).map(|(m, d)| (m.as_str(), d, false)) }
+        }).collect();
+        // a dataset kept from before the list started (the first, unnamed "default")
+        for (n, d) in &self.others { if !self.order.contains(n) { v.push((n.as_str(), d, false)); } }
         v
     }
 }
@@ -60,11 +65,13 @@ impl Frames {
         if name == self.active { return Err(format!("cannot drop the active dataset {name}; frame change to another first")); }
         let i = self.find(name).ok_or_else(|| format!("dataset {name} not found"))?;
         self.others.remove(i);
+        self.order.retain(|n| n != name);
         Ok(())
     }
     pub fn rename(&mut self, old: &str, new: &str) -> Result<(), String> {
         let new = clean(new);
         if self.exists(&new) { return Err(format!("dataset {new} already exists")); }
+        if let Some(o) = self.order.iter_mut().find(|n| *n == old) { *o = new.clone(); }
         if old == self.active { self.active = new; return Ok(()); }
         let i = self.find(old).ok_or_else(|| format!("dataset {old} not found"))?;
         self.others[i].0 = new;
@@ -75,6 +82,7 @@ impl Frames {
         let to = clean(to);
         if self.exists(&to) { return Err(format!("dataset {to} already exists")); }
         let d = if from == self.active { active.clone() } else { self.others[self.find(from).ok_or_else(|| format!("dataset {from} not found"))?].1.clone() };
+        self.order.push(to.clone());
         self.others.insert(0, (to, d));
         Ok(())
     }
@@ -109,9 +117,9 @@ mod tests {
         b.label = "B".into();
         assert_eq!(f.add(&mut active, b, "cars"), "cars2", "same file twice gets a new name");
         let l = f.list(&active);
-        assert_eq!(l.iter().map(|x| (x.0, x.2)).collect::<Vec<_>>(), vec![("cars2", true), ("cars", false)], "active first");
+        assert_eq!(l.iter().map(|x| (x.0, x.2)).collect::<Vec<_>>(), vec![("cars", false), ("cars2", true)], "load order, active marked");
         assert_eq!(active.label, "B");
-        assert_eq!(l[1].1.label, "A", "the first dataset is kept, not replaced");
+        assert_eq!(l[0].1.label, "A", "the first dataset is kept, not replaced");
         assert_eq!(name_from_path("/x/My data-2024.dta"), "My_data_2024");
         assert_eq!(name_from_path("2024.csv"), "_2024");
     }
@@ -132,7 +140,7 @@ mod tests {
         f.drop("a_copy").unwrap();
         assert!(f.change(&mut active, "nope").is_err());
         let names: Vec<&str> = f.list(&active).iter().map(|x| x.0).collect();
-        assert_eq!(names, vec!["a", "bee"]);
+        assert_eq!(names, vec!["a", "bee"], "order stays fixed after switching");
         f.change(&mut active, "bee").unwrap();
         assert_eq!(active.label, "B");
     }

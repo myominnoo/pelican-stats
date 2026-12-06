@@ -962,7 +962,7 @@ mod tests {
         it.run("sysuse infert");
         assert_eq!((it.ds.nobs(), it.frames.active.as_str()), (248, "infert"));
         let names: Vec<&str> = it.frames.list(&it.ds).iter().map(|x| x.0).collect();
-        assert_eq!(names, vec!["infert", "lowbwt"]);
+        assert_eq!(names, vec!["lowbwt", "infert"]);
         assert!(it.run("sysuse nothere").lines.iter().any(|(_, l)| l.contains("examples: lowbwt, infert")));
         assert!(o.lines.iter().any(|(_, l)| l.contains("2944.587") && l.contains("729.2143")), "{:?}", o.lines.iter().map(|x| &x.1).collect::<Vec<_>>());
     }

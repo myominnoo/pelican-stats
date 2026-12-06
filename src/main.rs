@@ -41,6 +41,8 @@ const TYPE_CODE: f32 = 11.5;
 const TYPE_LABEL: f32 = TYPE_BODY;
 const TYPE_TINY: f32 = TYPE_CAPTION;
 /// Same as Pelican Down (ui.rs: top panel 34).
+/// Both side columns start at the same width (owner request).
+const SIDEBAR_WIDTH: f32 = 260.0;
 const TITLE_BAR_HEIGHT: f32 = 34.0;
 // 75% of the earlier 26/30 px, leaving a visible gap above and below.
 /// Title-bar controls are "tight" (pelican-down look::set_tight): 22 px.
@@ -475,7 +477,7 @@ impl eframe::App for App {
         });
 
         // ---------- Review (history) ----------
-        egui::SidePanel::left("review").default_width(340.0).resizable(true).show_separator_line(false).frame(egui::Frame::NONE.fill(look::of(ctx.style().visuals.dark_mode).page).inner_margin(egui::Margin { left: 8, right: 8, top: 8, bottom: 8 })).show(ctx, |ui| {
+        egui::SidePanel::left("review").exact_width(SIDEBAR_WIDTH).resizable(false).show_separator_line(false).frame(egui::Frame::NONE.fill(look::of(ctx.style().visuals.dark_mode).page).inner_margin(egui::Margin { left: 8, right: 8, top: 8, bottom: 8 })).show(ctx, |ui| {
             let mut run: Vec<String> = vec![];
             let column = ui.available_height();
             // M3: Datasets panel. Every dataset in memory as a tree, the active one first (bold);
@@ -516,8 +518,8 @@ impl eframe::App for App {
                             let name_font = if on { bold(TYPE_BODY) } else { FontId::proportional(TYPE_BODY) };
                             ui.painter().text(row.left_center() + egui::vec2(22.0, 0.0), egui::Align2::LEFT_CENTER, name, name_font, if on { pl.txt } else { pl.quiet });
                         }
-                        let size = format!("[{} rows x {} columns]", d.nobs(), d.vars.len());
-                        ui.painter().text(egui::pos2(row.left() + w * 0.38, row.center().y), egui::Align2::LEFT_CENTER, size, FontId::proportional(TYPE_SMALL), pl.quiet);
+                        let size = format!("[{}x{}]", d.nobs(), d.vars.len()); // rows x columns, as R prints dim()
+                        ui.painter().text(egui::pos2(row.left() + w * 0.45, row.center().y), egui::Align2::LEFT_CENTER, size, FontId::proportional(TYPE_SMALL), pl.quiet);
                         // icon buttons, right to left: table (always), then delete, save, rename (on hover)
                         let mut x = row.right() - 14.0;
                         let mut icon = |ui: &mut egui::Ui, key: &str, tip: &str, draw: &dyn Fn(&egui::Painter, egui::Pos2, egui::Color32)| -> bool {
@@ -525,14 +527,12 @@ impl eframe::App for App {
                             x -= 24.0;
                             let b = ui.interact(r, id.with(key), egui::Sense::click()).on_hover_text(tip);
                             if b.hovered() { ui.painter().rect_filled(r, 5.0, lp.card); }
-                            draw(ui.painter(), r.center(), if key == "view" { lp.accent } else { lp.ink });
+                            draw(ui.painter(), r.center(), lp.ink);
                             b.clicked()
                         };
-                        if icon(ui, "view", "View data table", &|p, c, k| look::glyph(p, c, "Types", k)) {
-                            if !on { run.push(format!("frame change {name}")); self.open_browser_next = true; } else { run.push("browse".into()); }
-                        }
+                        // common icons, shown on hover: table (view), pencil (rename), floppy disk (save), bin (delete)
                         if hot && !renaming {
-                            if icon(ui, "drop", "Delete this dataset from memory", &|p, c, k| look::glyph(p, c, "Delete", k)) {
+                            if icon(ui, "drop", "Delete from memory", &icon_bin) {
                                 // Stata can't drop the active frame: make another one active first
                                 if on {
                                     match self.interp.frames.others.first() {
@@ -541,20 +541,17 @@ impl eframe::App for App {
                                     }
                                 } else { run.push(format!("frame drop {name}")); }
                             }
-                            if icon(ui, "save", "Save as a file (.dta, .csv, .xlsx, .sav, .rds)", &|p, c, k| look::glyph(p, c, "Lower", k)) {
+                            if icon(ui, "save", "Save as a file (.dta, .csv, .xlsx, .sav, .rds)", &icon_floppy) {
                                 let base = if d.path.contains('.') && !d.path.contains("(example)") { std::path::Path::new(&d.path).file_name().and_then(|f| f.to_str()).unwrap_or(name).to_string() } else { format!("{name}.dta") };
                                 if let Some(f) = rfd::FileDialog::new().set_file_name(&base).add_filter("Stata", &["dta"]).add_filter("CSV", &["csv"]).add_filter("Excel", &["xlsx"]).add_filter("SPSS", &["sav"]).add_filter("R", &["rds"]).save_file() {
                                     if !on { run.push(format!("frame change {name}")); }
                                     run.push(format!("save \"{}\", replace", f.display()));
                                 }
                             }
-                            if icon(ui, "rename", "Rename", &|p, c, k| {
-                                // a small pencil
-                                let s = egui::Stroke::new(1.25_f32, k);
-                                p.line_segment([c + egui::vec2(-5.0, 5.0), c + egui::vec2(4.0, -4.0)], s);
-                                p.line_segment([c + egui::vec2(2.0, -6.0), c + egui::vec2(6.0, -2.0)], s);
-                                p.line_segment([c + egui::vec2(-5.0, 5.0), c + egui::vec2(-6.0, 6.5)], s);
-                            }) { self.renaming = Some((name.to_string(), name.to_string())); }
+                            if icon(ui, "rename", "Rename", &icon_pencil) { self.renaming = Some((name.to_string(), name.to_string())); }
+                            if icon(ui, "view", "View data table", &icon_table) {
+                                if !on { run.push(format!("frame change {name}")); self.open_browser_next = true; } else { run.push("browse".into()); }
+                            }
                         }
                         let resp = resp.on_hover_text(if on { format!("{}\n(active)", d.label) } else { format!("{}\nClick to make it active", d.label) });
                         if !on && resp.clicked() && !renaming { run.push(format!("frame change {name}")); }
@@ -597,8 +594,9 @@ impl eframe::App for App {
         });
 
         // ---------- Variables + Properties ----------
-        egui::SidePanel::right("vars").default_width(290.0).resizable(true).show_separator_line(false).frame(egui::Frame::NONE.fill(look::of(ctx.style().visuals.dark_mode).page).inner_margin(egui::Margin { left: 8, right: 8, top: 8, bottom: 8 })).show(ctx, |ui| {
+        egui::SidePanel::right("vars").exact_width(SIDEBAR_WIDTH).resizable(false).show_separator_line(false).frame(egui::Frame::NONE.fill(look::of(ctx.style().visuals.dark_mode).page).inner_margin(egui::Margin { left: 8, right: 8, top: 8, bottom: 8 })).show(ctx, |ui| {
             let mut add = None;
+            ui.set_max_width(ui.available_width()); // nothing wider than the column; long text is cut
             // compact rows (Pelican Down `fact` rows are 21 px), and each card scrolls on its own
             ui.spacing_mut().item_spacing.y = 2.0;
             ui.spacing_mut().interact_size.y = 20.0;
@@ -609,7 +607,7 @@ impl eframe::App for App {
             let ds = &self.interp.ds;
             ui.spacing_mut().scroll = egui::style::ScrollStyle::thin();
             egui::ScrollArea::vertical().id_salt("vl").auto_shrink([false, true]).max_height((column * 0.5 - 90.0).max(80.0)).show(ui, |ui| {
-                egui::Grid::new("vg").striped(true).spacing([12.0, 2.0]).num_columns(2).min_col_width(70.0).show(ui, |ui| {
+                egui::Grid::new("vg").striped(true).spacing([12.0, 2.0]).num_columns(2).min_col_width(60.0).max_col_width(150.0).show(ui, |ui| {
                     ui.label(RichText::new("Name").font(bold(TYPE_SMALL)));
                     ui.label(RichText::new("Label").font(bold(TYPE_SMALL)));
                     ui.end_row();
@@ -618,7 +616,7 @@ impl eframe::App for App {
                         let r = ui.selectable_label(self.selected_var == Some(i), &v.name);
                         if r.clicked() { self.selected_var = Some(i); }
                         if r.double_clicked() { add = Some(v.name.clone()); }
-                        ui.label(RichText::new(commands::short(&v.label, 28)).color(Color32::GRAY));
+                        ui.add(egui::Label::new(RichText::new(&v.label).color(pl.quiet)).truncate()).on_hover_text(&v.label);
                         ui.end_row();
                     }
                 });
@@ -630,17 +628,17 @@ impl eframe::App for App {
             ui.set_min_height(ui.available_height());
             look::caption(ui, "Properties");
             egui::ScrollArea::vertical().id_salt("props-scroll").auto_shrink([false, false]).max_height(ui.available_height()).show(ui, |ui| {
-            egui::Grid::new("props").num_columns(2).spacing([12.0, 4.0]).show(ui, |ui| {
+            egui::Grid::new("props").num_columns(2).spacing([12.0, 4.0]).max_col_width(150.0).show(ui, |ui| {
                 let ds = &self.interp.ds;
                 ui.label(RichText::new("Variable").font(bold(TYPE_SMALL))); ui.end_row();
                 if let Some(v) = self.selected_var.and_then(|i| ds.vars.get(i)) {
                     for (k, val) in [("Name", v.name.clone()), ("Label", v.label.clone()), ("Type", v.type_name()), ("Format", if v.is_str() { "%s".into() } else { "%9.0g".into() })] {
-                        ui.label(k); ui.label(val); ui.end_row();
+                        ui.label(k); ui.add(egui::Label::new(val.as_str()).truncate()); ui.end_row();
                     }
                 }
                 ui.label(RichText::new("Data").font(bold(TYPE_SMALL))); ui.end_row();
                 for (k, val) in [("Source", ds.path.clone()), ("Label", ds.label.clone()), ("Variables", ds.vars.len().to_string()), ("Observations", ds.nobs().to_string())] {
-                    ui.label(k); ui.label(commands::short(&val, 30)); ui.end_row();
+                    ui.label(k); ui.add(egui::Label::new(val.as_str()).truncate()).on_hover_text(val.as_str()); ui.end_row();
                 }
             });
             });
@@ -906,6 +904,42 @@ const BAR_INSET: f32 = 8.0 + if cfg!(target_os = "macos") { 72.0 } else { 0.0 };
 /// Theme (0 system, 1 light, 2 dark) and the suite type scale, from look.rs.
 fn set_theme(ctx: &egui::Context, v: u8) {
     look::theme(ctx, v, TYPE_BODY);
+}
+
+// ---------- common line icons for the Data panel (16 px, 1.25 px stroke, like look::glyph) ----------
+fn icon_table(p: &egui::Painter, c: egui::Pos2, k: Color32) {
+    let s = egui::Stroke::new(1.25_f32, k);
+    let r = egui::Rect::from_center_size(c, egui::vec2(13.0, 11.0));
+    p.rect_stroke(r, 1.5, s, egui::StrokeKind::Middle);
+    p.hline(r.x_range(), r.top() + 3.5, s);
+    p.hline(r.x_range(), r.center().y + 1.5, s);
+    p.vline(r.left() + 4.5, egui::Rangef::new(r.top() + 3.5, r.bottom()), s);
+}
+fn icon_pencil(p: &egui::Painter, c: egui::Pos2, k: Color32) {
+    let s = egui::Stroke::new(1.25_f32, k);
+    let a = c + egui::vec2(-5.0, 5.0);
+    let b = c + egui::vec2(4.0, -4.0);
+    p.line_segment([a + egui::vec2(-1.0, -1.0), b + egui::vec2(-1.0, -1.0)], s);
+    p.line_segment([a + egui::vec2(1.0, 1.0), b + egui::vec2(1.0, 1.0)], s);
+    p.line_segment([b + egui::vec2(-1.0, -1.0), b + egui::vec2(1.0, 1.0)], s);
+    p.line_segment([a + egui::vec2(-1.0, -1.0), a + egui::vec2(-1.5, 1.5)], s);
+    p.line_segment([a + egui::vec2(1.0, 1.0), a + egui::vec2(-1.5, 1.5)], s);
+}
+fn icon_floppy(p: &egui::Painter, c: egui::Pos2, k: Color32) {
+    let s = egui::Stroke::new(1.25_f32, k);
+    let r = egui::Rect::from_center_size(c, egui::vec2(12.0, 12.0));
+    p.add(egui::Shape::closed_line(vec![r.left_top(), r.right_top() - egui::vec2(3.0, 0.0), r.right_top() + egui::vec2(0.0, 3.0), r.right_bottom(), r.left_bottom()], s));
+    p.rect_stroke(egui::Rect::from_min_max(r.left_top() + egui::vec2(3.0, 0.0), egui::pos2(r.right() - 4.0, r.top() + 4.0)), 0.0, s, egui::StrokeKind::Middle);
+    p.rect_stroke(egui::Rect::from_min_max(egui::pos2(r.left() + 2.5, r.center().y + 1.0), egui::pos2(r.right() - 2.5, r.bottom())), 0.0, s, egui::StrokeKind::Middle);
+}
+fn icon_bin(p: &egui::Painter, c: egui::Pos2, k: Color32) {
+    let s = egui::Stroke::new(1.25_f32, k);
+    p.hline(egui::Rangef::new(c.x - 6.0, c.x + 6.0), c.y - 4.0, s);
+    p.line_segment([c + egui::vec2(-2.0, -4.0), c + egui::vec2(-1.5, -6.0)], s);
+    p.hline(egui::Rangef::new(c.x - 1.5, c.x + 1.5), c.y - 6.0, s);
+    p.line_segment([c + egui::vec2(2.0, -4.0), c + egui::vec2(1.5, -6.0)], s);
+    p.add(egui::Shape::line(vec![c + egui::vec2(-4.5, -4.0), c + egui::vec2(-3.5, 6.0), c + egui::vec2(3.5, 6.0), c + egui::vec2(4.5, -4.0)], s));
+    for x in [-1.5_f32, 1.5] { p.line_segment([c + egui::vec2(x, -1.5), c + egui::vec2(x, 3.5)], s); }
 }
 
 /// The blue that fills the one main button (white text on it), same in light and dark.
