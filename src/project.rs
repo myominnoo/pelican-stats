@@ -32,6 +32,12 @@ pub fn record(dir: &Path) -> Result<(), String> {
     std::fs::write(dir.join(FILE), json + "\n").map_err(|e| e.to_string())
 }
 
+/// The R version a project folder was made with, if it has a project file.
+pub fn saved_r_version(dir: &Path) -> Option<String> {
+    let text = std::fs::read_to_string(dir.join(FILE)).ok()?;
+    serde_json::from_str::<Runtime>(&text).ok().map(|r| r.r_version)
+}
+
 /// None when the folder has no project file or it matches; otherwise a plain warning.
 pub fn check(dir: &Path) -> Option<String> {
     let text = std::fs::read_to_string(dir.join(FILE)).ok()?;

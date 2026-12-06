@@ -206,6 +206,26 @@ pub fn install_quarto(archive: &Path, root: &Path, version: &str) -> Result<Path
     Ok(home)
 }
 
+/// R versions installed side by side in `root` (each in its own `R-<version>` folder), newest first.
+pub fn installed_versions(root: &Path) -> Vec<String> {
+    let mut v: Vec<String> = std::fs::read_dir(root).into_iter().flatten().flatten().filter_map(|e| {
+        let n = e.file_name().to_str()?.strip_prefix("R-")?.to_string();
+        e.path().join("bin").join(if cfg!(windows) { "Rscript.exe" } else { "Rscript" }).is_file().then_some(n)
+    }).collect();
+    v.sort_by_key(|s| std::cmp::Reverse(s.split('.').map(|x| x.parse::<u32>().unwrap_or(0)).collect::<Vec<_>>()));
+    v
+}
+
+/// Which R to run for a project made with `wanted` (B7): that version while it is still installed,
+/// otherwise the app's pinned version. Returns (version, whether it matches what the project wants).
+pub fn version_for(root: &Path, pin: &RPin, wanted: Option<&str>) -> (String, bool) {
+    match wanted {
+        Some(w) if installed_versions(root).iter().any(|v| v == w) => (w.to_string(), true),
+        _ => (pin.r_version.clone(), wanted.is_none_or(|w| w == pin.r_version)),
+    }
+}
+
+#[cfg(test)]
 mod tests {
     use super::*;
 
@@ -335,6 +355,21 @@ mod tests {
         assert!(std::process::Command::new("tar").arg("-czf").arg(&tgz).arg("-C").arg(tmp.join("src")).arg(".").status().unwrap().success());
         let home = install_quarto(&tgz, &tmp.join("runtimes"), &pin.r_version).unwrap();
         assert!(home.ends_with("quarto-1.11.9") && home.join("bin/quarto").is_file());
+        let _ = std::fs::remove_dir_all(&tmp);
+    }
+
+    #[test]
+    fn per_project() {
+        let pin = RPin::shipped().unwrap();
+        let tmp = std::env::temp_dir().join(format!("pelican-perproj-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&tmp);
+        fake_r(&tmp, "4.5.2", "4.5.2");
+        fake_r(&tmp, &pin.r_version, &pin.r_version);
+        std::fs::create_dir_all(tmp.join("downloads")).unwrap();
+        assert_eq!(installed_versions(&tmp), vec![pin.r_version.clone(), "4.5.2".to_string()]);
+        assert_eq!(version_for(&tmp, &pin, Some("4.5.2")), ("4.5.2".to_string(), true), "old project keeps its R");
+        assert_eq!(version_for(&tmp, &pin, None), (pin.r_version.clone(), true));
+        assert_eq!(version_for(&tmp, &pin, Some("4.4.0")), (pin.r_version.clone(), false), "not installed: app's R");
         let _ = std::fs::remove_dir_all(&tmp);
     }
 }

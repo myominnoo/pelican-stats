@@ -102,7 +102,16 @@ impl App {
             ai_backends, ai_selected: 0, ai_prompt: String::new(), ai_language: 0, ai_mode: false,
             ai_status, ai_result: None, show_ai: false, last_graph: None, settings_shown: false, setup: setup_ui::Setup::new(),
         };
-        if let Some(w) = std::env::current_dir().ok().and_then(|d| project::check(&d)) { a.log.push((Kind::Err, w)); }
+        if let Ok(dir) = std::env::current_dir() {
+            if let Some(w) = project::check(&dir) { a.log.push((Kind::Err, w)); }
+            // B7: a project keeps the R it was made with while that R is still installed
+            if let (Some(want), Ok(pin)) = (project::saved_r_version(&dir), runtime::RPin::shipped()) {
+                let (v, same) = runtime::version_for(&runtime::default_root(), &pin, Some(&want));
+                if want != pin.r_version {
+                    a.log.push((if same { Kind::Text } else { Kind::Err }, if same { format!("Using R {v}, kept for this project.") } else { format!("R {want} for this project is not installed; using R {v}.") }));
+                }
+            }
+        }
         for l in [
             "  ___  ____  _     ___ ___   _   _  _",
             " | _ \\| ___|| |   |_ _/ __| /_\\ | \\| |   Pelican Stats 1.0",
