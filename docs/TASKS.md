@@ -1,7 +1,7 @@
 # Pelican Stats — Implementation tasks (tracker)
 
 Source: `docs/PLAN.md` (sections 6 and 7 are the decisions). Design: `docs/DESIGN.md`.
-Status: Phase A, S and B done; Phase C done (2026-12-05). Next: D1, after the owner says "proceed".
+Status: Phase A, S and B done; Phase C done (2026-12-05). Next: M1 (owner request), then D1, after the owner says "proceed".
 
 ## Rules
 1. Do one task at a time. Do the tasks in the given order.
@@ -81,6 +81,14 @@ Rule (owner 2026-12-05): add R add-ons one at a time, only when a feature needs 
 | C4 | [x] | F | Run `summarize` in R with Stata rules (percentiles, variance). Show the output in Results. Return `r()` values. | `runtime/pelican/summarize.R`, `src/commands.rs` | `cargo test bench::tests::summarize -- --ignored` (needs R) — matches Stata 14.1 to 4e-16 |
 | C5 | [x] | R | Send all R commands through one dispatch table. Do not change the output. | `src/commands.rs` | `cargo test` |
 | C6 | [x] | F | Open and save data with `rio` (csv, xlsx, dta, sav, rds and more); keep Stata/SPSS labels. `sysuse` loads the real low birth weight study (MASS::birthwt, labelled). | `runtime/pelican/io.R`, `src/rbridge.rs`, `src/commands.rs` | `cargo test rbridge::tests::dta_roundtrip -- --ignored` (needs R) |
+
+## Phase M — Many datasets in memory (owner request 2026-12-05; see PLAN §10)
+| # | St | Type | Task | Files | Verify |
+|---|---|---|---|---|---|
+| M1 | [ ] | F | Keep a list of named datasets in the app; one is active. `use`/`sysuse` add a dataset. | `src/frames.rs`, `src/commands.rs` | `cargo test frames::tests::list` |
+| M2 | [ ] | F | Add commands `frame list`, `frame change`, `frame drop`, `frame rename`, `frame copy`. | `src/frames.rs`, `src/commands.rs` | `cargo test frames::tests::commands` |
+| M3 | [ ] | F | Add the "Datasets" panel above History: tree, active at the top, expand to see variables, click to make active. | `src/main.rs` | screenshot |
+| M4 | [ ] | F | Keep every dataset in R (`pelican_frames`); only the active one is copied to the app. | `runtime/pelican/frames.R`, `src/rbridge.rs`, `src/commands.rs` | `cargo test rbridge::tests::frames -- --ignored` (needs R) |
 
 ## Phase D — AI detection and use
 | # | St | Type | Task | Files | Verify |

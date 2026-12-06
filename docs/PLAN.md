@@ -88,3 +88,22 @@ Expected latency: start-up 1–2 s one time (hidden behind the window); simple c
 
 ## 9. Example data (owner decision 2026-12-05)
 `sysuse` loads the classic low birth weight study (Hosmer & Lemeshow; MASS::birthwt, Baystate Medical Center 1986, 189 mothers), with variable and value labels (`bench/data/make_lowbwt.R`). Later candidates: survival::pbc or survival::lung (survival), infert (case-control), NHANES (large data).
+
+## 10. Many datasets in memory (owner request 2026-12-05; ASD-STE100)
+Requirement, rewritten:
+1. Pelican Stats keeps many datasets in memory at the same time (like R). Stata keeps only one.
+2. One dataset is the active dataset. Commands use the active dataset.
+3. A "Datasets" panel shows above the History panel.
+4. The panel shows each dataset as a tree. The active dataset is at the top.
+5. Expand a dataset to see its variable names.
+6. The Variables panel, the Properties panel and the Data Editor show only the active dataset.
+
+Suggestions [S]:
+- Each dataset has a short name (the file name without the extension, e.g. `lowbwt`). Rename is possible.
+- Click a dataset name to make it active. Double-click a variable to put its name in the command box (same as the Variables panel).
+- Show the size beside each name: variables × observations. A dot shows unsaved changes.
+- Commands (Stata style, new): `frame list` (show datasets), `frame change <name>` (make active), `frame copy`, `frame drop <name>`, `frame rename`. Stata 16+ has "frames" with these words, so Stata users know them. `use` and `sysuse` load into a new dataset; they do not replace another dataset.
+- In R, all datasets are in one list (`pelican_frames`); `pelican_data` is the active one. R code can use every dataset by name.
+- The History panel records `frame change` lines, so a do-file replays the same steps.
+- Memory: each dataset stays in R only (not copied to the app) when it is not active. Only the active dataset has a copy in the app for the panels. This keeps memory low for large data.
+- Close the panel or make it smaller with the same resize handle as the other panels.
