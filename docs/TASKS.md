@@ -1,7 +1,7 @@
 # Pelican Stats — Implementation tasks (tracker)
 
 Source: `docs/PLAN.md` (sections 6 and 7 are the decisions). Design: `docs/DESIGN.md`.
-Status: A1–A9, Phase A, S done; B1–B7 done (2026-12-05). Next: B8, after the owner says "proceed".
+Status: A1–A9, Phase A, S done; Phase A, S, B done (2026-12-05). Next: C1, after the owner says "proceed".
 
 ## Rules
 1. Do one task at a time. Do the tasks in the given order.
@@ -70,7 +70,7 @@ Rule (owner 2026-12-05): add R add-ons one at a time, only when a feature needs 
 | B5 | [x] | F | Pin Quarto (version, URL, SHA-256). Install it with the same steps as R. | `runtime/quarto-version.json`, `src/runtime.rs` | `cargo test runtime::tests::quarto_pin` |
 | B6 | [x] | F | Save the R version and the lock in each project file. Show a warning when the project and the app runtime are different. | `src/project.rs`, `src/main.rs` | `cargo test project::tests::records_runtime` |
 | B7 | [x] | F | Keep each runtime in its own versioned folder. Open an old project with its own runtime. | `src/runtime.rs`, `src/project.rs` | `cargo test runtime::tests::per_project` |
-| B8 | [ ] | F | Write the session information (R, packages, snapshot date) at the top of each log and report. | `src/rbridge.rs`, `src/main.rs` | `cargo test rbridge::session_info` (needs R) |
+| B8 | [x] | F | Write the session information (R, packages, snapshot date) at the top of each log and report. | `src/rbridge.rs`, `src/main.rs` | `cargo test rbridge::tests::session_info` (reads files; no R start) |
 
 ## Phase C — R bridge and first command
 | # | St | Type | Task | Files | Verify |
@@ -134,4 +134,4 @@ Rule for E3 onward: when a result cannot be the same by design (random numbers, 
 Plan only. Do not divide into tasks until the owner asks.
 
 ## Next action
-Do task B8 only. Then stop and wait for "proceed".
+Do task C1 only. Then stop and wait for "proceed".

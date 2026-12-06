@@ -33,6 +33,22 @@ pub fn version(home: &Path, library: &Path) -> Result<String, String> {
     Ok(String::from_utf8_lossy(&out.stdout).trim().to_string())
 }
 
+/// Session information for the top of each log and report (task B8): the private R that is
+/// installed, the add-on snapshot date, and each locked add-on with the version actually installed.
+/// Read from the files on disk, so it needs no R start and costs no time.
+pub fn session_info(root: &Path, version: &str, lock: &crate::packages::Lock) -> Vec<String> {
+    let home = crate::runtime::r_home(root, version);
+    let r = std::fs::read_to_string(home.join("VERSION")).map(|v| format!("R {} (private, {})", v.trim(), home.display()))
+        .unwrap_or_else(|_| format!("R {version}: not installed"));
+    let lib = private_library(root, version);
+    let pkgs: Vec<String> = lock.packages.values().map(|p| {
+        let have = std::fs::read_to_string(lib.join(&p.name).join("DESCRIPTION")).ok()
+            .and_then(|d| d.lines().find_map(|l| l.strip_prefix("Version:")).map(|v| v.trim().to_string()));
+        match have { Some(v) if v == p.version => format!("{} {v}", p.name), Some(v) => format!("{} {v} (needs {})", p.name, p.version), None => format!("{} missing", p.name) }
+    }).collect();
+    vec![r, format!("Add-ons: snapshot {}: {}", lock.snapshot_date().unwrap_or("?"), pkgs.join(", "))]
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -58,5 +74,24 @@ mod tests {
         let first = String::from_utf8_lossy(&out.stdout).to_string();
         assert_eq!(std::fs::canonicalize(&first).unwrap(), std::fs::canonicalize(&lib).unwrap());
         let _ = std::fs::remove_dir_all(&lib);
+    }
+
+    #[test]
+    fn session_info() {
+        let lock = crate::packages::Lock::shipped().unwrap();
+        let root = std::env::temp_dir().join(format!("pelican-sess-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        let lines = super::session_info(&root, "4.6.1", &lock);
+        assert_eq!(lines[0], "R 4.6.1: not installed");
+        assert!(lines[1].starts_with("Add-ons: snapshot 2026-12-01: ") && lines[1].contains("haven missing"));
+        std::fs::create_dir_all(crate::runtime::r_home(&root, "4.6.1")).unwrap();
+        std::fs::write(crate::runtime::r_home(&root, "4.6.1").join("VERSION"), "4.6.1").unwrap();
+        let h = private_library(&root, "4.6.1").join("haven");
+        std::fs::create_dir_all(&h).unwrap();
+        std::fs::write(h.join("DESCRIPTION"), "Package: haven\nVersion: 2.5.5\n").unwrap();
+        let lines = super::session_info(&root, "4.6.1", &lock);
+        assert!(lines[0].starts_with("R 4.6.1 (private, "), "{}", lines[0]);
+        assert!(lines[1].contains("haven 2.5.5,"), "{}", lines[1]);
+        let _ = std::fs::remove_dir_all(&root);
     }
 }

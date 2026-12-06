@@ -121,6 +121,11 @@ impl App {
             "Type help for a list of commands, or sysuse to load example data.",
             "",
         ] { a.log.push((Kind::Text, l.into())); }
+        // B8: session information at the top of the log
+        if let (Ok(pin), Ok(lock)) = (runtime::RPin::shipped(), packages::Lock::shipped()) {
+            for l in rbridge::session_info(&runtime::default_root(), &pin.r_version, &lock) { a.log.push((Kind::Text, l)); }
+            a.log.push((Kind::Text, String::new()));
+        }
         if a.screenshot.is_some() {
             for c in ["sysuse", "summarize", "regress price mpg weight"] { a.submit(c.into()); }
         }
