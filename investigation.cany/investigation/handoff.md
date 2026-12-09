@@ -1,0 +1,3 @@
+# Handoff
+
+D5 is implemented in src/ai.rs and src/registry.rs. The AI now returns one registry selection as typed JSON; validation rejects unknown procedures/arguments, missing or wrongly typed arguments, missing variables, nonnumeric variables for numeric checks, and regressions without enough complete observations. `cargo test registry::tests::validate_args` and `cargo build` pass. rebuild_check passes build and 1280x800 app screenshot; mechanics behavior remains unmeasured and the checker says another builder turn cannot resolve it. docs/TASKS.md marks D5 complete and D6 next. D4 and D5 are still uncommitted because every elevated Git index-write approval fails before `git add` runs; do not stage Craft records or unrelated edits when permission becomes available.

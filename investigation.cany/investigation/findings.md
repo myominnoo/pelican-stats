@@ -1,0 +1,4 @@
+# Findings
+
+- **fnd_1** The binary logit/logistic result path prints a logistic-regression title, the shared estimation header, chi-square probability and pseudo R2, followed by either coefficients or odds ratios. (Worked it out; evidence: ev_429257bc7d9047e44cbf6280dfae2db0d127557b560c81f6b077601b16e056cb, ev_814ac9223ec6e8900576974d75127a600ed76cea07915bd4bed41bf39a3fbdf7)
+- **fnd_2** The original program evidence supports distinct summarize, tabulate, and estimation procedures: summarize iterates usable numeric observations; tabulate computes Pearson or likelihood-ratio chi-square with df=(rows-1)(columns-1); the estimation header reports convergence state and Number of obs. (Worked it out; evidence: ev_bf5b43bb3e81f21d125ff0ebdd2ca1231ae5204c922951109d6a7ec79127f531, ev_c1ed5b42c05d5b943702d7dfaa12f2d65550d9555710391fc043e452304c3d18, ev_4c458ee3d40996e083a85f5b1773151d09bd5f6db1ef9f0f5b60d8577135efa1)

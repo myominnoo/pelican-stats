@@ -1,0 +1,54 @@
+{
+  "id": "ev_99d485528ddb538bfbd41ddc326927115a7734eb86e8423c5782153cde02c913",
+  "subject": {
+    "kind": "mach-o",
+    "sha256": "9b870ae7cc2758941d29c50ea7186f956099e7a94ee9b766bbcf63966e2b33f7",
+    "name": "StataMP"
+  },
+  "operation": "native_strings_find",
+  "params": {
+    "case_sensitive": false,
+    "limit": 5,
+    "mode": "literal",
+    "offset": 0,
+    "pattern": "Root MSE"
+  },
+  "result": {
+    "matches": [
+      {
+        "address": "0x101e82605",
+        "references": [
+          {
+            "from": "0x101e828e8",
+            "function": null
+          }
+        ],
+        "section": "__data",
+        "text": "Root MSE"
+      }
+    ],
+    "total": 1
+  },
+  "summary": "1 strings match \"Root MSE\".",
+  "confidence": "observed",
+  "authority": "original-files",
+  "environment": {
+    "clean_room": false,
+    "engine": "builtin",
+    "engine_version": "0.6.1",
+    "host": "macos-aarch64"
+  },
+  "limitations": [
+    {
+      "code": "data_sections_only",
+      "message": "only strings stored in the file are searched (absence is not proof)"
+    }
+  ],
+  "coverage": {
+    "status": "complete",
+    "examined": 1,
+    "total": 1
+  },
+  "locations": [],
+  "links": []
+}

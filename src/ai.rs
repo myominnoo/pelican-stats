@@ -4,6 +4,29 @@ use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::time::Duration;
 
+#[derive(Clone, Copy, Default, PartialEq)]
+pub enum Privacy {
+    #[default]
+    MetadataOnly,
+    IncludeRows,
+}
+
+pub fn dataset_context(data: &crate::data::Dataset, privacy: Privacy) -> String {
+    let mut context = crate::ai_meta::describe(data);
+    if privacy == Privacy::MetadataOnly {
+        return context;
+    }
+    context.push_str("Row values (sharing enabled in Settings):\n");
+    context.push_str(&data.vars.iter().map(|var| var.name.as_str()).collect::<Vec<_>>().join("\t"));
+    context.push('\n');
+    for row in 0..data.nobs() {
+        let values = data.vars.iter().map(|var| format!("{:?}", var.cell(row))).collect::<Vec<_>>();
+        context.push_str(&values.join("\t"));
+        context.push('\n');
+    }
+    context
+}
+
 #[derive(Clone, Copy, PartialEq)]
 pub enum BackendKind { Provider, Harness }
 
@@ -26,15 +49,27 @@ enum Driver {
 enum Harness { Codex, Claude, Gemini }
 
 pub fn detect() -> Vec<Backend> {
+    detect_with(
+        |name| std::env::var(name).ok(),
+        port_open,
+        find_program,
+    )
+}
+
+fn detect_with(
+    env: impl Fn(&str) -> Option<String>,
+    service_running: impl Fn(&str) -> bool,
+    program_path: impl Fn(&str) -> Option<PathBuf>,
+) -> Vec<Backend> {
     let mut out = Vec::new();
-    add_key_provider(&mut out, "OpenAI", "OPENAI_API_KEY", "https://api.openai.com/v1", "gpt-4.1-mini");
-    add_key_provider(&mut out, "OpenRouter", "OPENROUTER_API_KEY", "https://openrouter.ai/api/v1", "openai/gpt-4.1-mini");
-    if let Ok(key) = std::env::var("ANTHROPIC_API_KEY") {
+    add_key_provider(&mut out, env("OPENAI_API_KEY"), "OpenAI", "OPENAI_API_KEY", "https://api.openai.com/v1", "gpt-4.1-mini");
+    add_key_provider(&mut out, env("OPENROUTER_API_KEY"), "OpenRouter", "OPENROUTER_API_KEY", "https://openrouter.ai/api/v1", "openai/gpt-4.1-mini");
+    if let Some(key) = env("ANTHROPIC_API_KEY") {
         if !key.trim().is_empty() {
             out.push(Backend { name: "Claude API".into(), detail: "Found ANTHROPIC_API_KEY".into(), kind: BackendKind::Provider, driver: Driver::Anthropic { key } });
         }
     }
-    if let Ok(key) = std::env::var("GEMINI_API_KEY") {
+    if let Some(key) = env("GEMINI_API_KEY") {
         if !key.trim().is_empty() {
             out.push(Backend {
                 name: "Gemini API".into(), detail: "Found GEMINI_API_KEY".into(), kind: BackendKind::Provider,
@@ -46,7 +81,7 @@ pub fn detect() -> Vec<Backend> {
         ("Ollama", "http://127.0.0.1:11434/v1", "llama3.2"),
         ("LM Studio", "http://127.0.0.1:1234/v1", "local-model"),
     ] {
-        if port_open(base) {
+        if service_running(base) {
             out.push(Backend { name: format!("{name} (local)"), detail: format!("Found running at {base}"), kind: BackendKind::Provider, driver: Driver::OpenAi { base: base.into(), model: model.into(), key: None } });
         }
     }
@@ -55,19 +90,65 @@ pub fn detect() -> Vec<Backend> {
         ("Codex", "codex", Harness::Codex),
         ("Gemini CLI", "gemini", Harness::Gemini),
     ] {
-        if let Some(path) = find_program(program) {
+        if let Some(path) = program_path(program) {
             out.push(Backend { name: name.into(), detail: format!("Found at {}", path.display()), kind: BackendKind::Harness, driver: Driver::Harness { program: path, adapter } });
         }
     }
     out
 }
 
-fn add_key_provider(out: &mut Vec<Backend>, name: &str, variable: &str, base: &str, model: &str) {
-    if let Ok(key) = std::env::var(variable) {
+fn add_key_provider(out: &mut Vec<Backend>, key: Option<String>, name: &str, variable: &str, base: &str, model: &str) {
+    if let Some(key) = key {
         if !key.trim().is_empty() {
             out.push(Backend { name: name.into(), detail: format!("Found {variable}"), kind: BackendKind::Provider, driver: Driver::OpenAi { base: base.into(), model: model.into(), key: Some(key) } });
         }
     }
+}
+
+#[cfg(test)]
+mod detect_tests {
+    use super::{detect_with, BackendKind};
+    use std::path::PathBuf;
+
+    #[test]
+    fn detect() {
+        let env = |name: &str| match name {
+            "OPENAI_API_KEY" => Some("openai-key".into()),
+            "ANTHROPIC_API_KEY" => Some("anthropic-key".into()),
+            "GEMINI_API_KEY" => Some("gemini-key".into()),
+            "OPENROUTER_API_KEY" => Some("   ".into()),
+            _ => None,
+        };
+        let backends = detect_with(
+            env,
+            |base| base.contains("11434"),
+            |name| (name != "gemini").then(|| PathBuf::from("/tools").join(name)),
+        );
+
+        let names: Vec<_> = backends.iter().map(|backend| backend.name.as_str()).collect();
+        assert_eq!(names, ["OpenAI", "Claude API", "Gemini API", "Ollama (local)", "Claude Code", "Codex"]);
+        assert_eq!(backends.iter().filter(|backend| backend.kind == BackendKind::Provider).count(), 4);
+        assert_eq!(backends.iter().filter(|backend| backend.kind == BackendKind::Harness).count(), 2);
+
+        let none = detect_with(|_| None, |_| false, |_| None);
+        assert!(none.is_empty());
+    }
+}
+
+#[cfg(test)]
+#[test]
+fn no_raw_data() {
+    use crate::data::{Col, Dataset, Var};
+
+    let data = Dataset {
+        vars: vec![Var { name: "note".into(), label: "Private note".into(), col: Col::Str(vec!["secret row value".into()]) }],
+        ..Default::default()
+    };
+
+    let privacy = Privacy::default();
+    assert!(privacy == Privacy::MetadataOnly);
+    assert!(!dataset_context(&data, privacy).contains("secret row value"));
+    assert!(dataset_context(&data, Privacy::IncludeRows).contains("secret row value"));
 }
 
 fn port_open(base: &str) -> bool {
@@ -92,6 +173,22 @@ pub fn generate(backend: &Backend, request: &str, language: &str) -> Result<Stri
     }?;
     let cleaned = answer.trim().trim_start_matches("```stata").trim_start_matches("```r").trim_start_matches("```").trim_end_matches("```").trim().to_string();
     if cleaned.is_empty() { Err("The AI returned no command.".into()) } else { Ok(cleaned) }
+}
+
+pub fn select_procedure(backend: &Backend, request: &str, data: &crate::data::Dataset, privacy: Privacy) -> Result<crate::registry::Selection, String> {
+    let registry = crate::registry::shipped()?;
+    let prompt = format!(
+        "Select exactly one supported procedure for the person's request. Return only JSON shaped as {{\"procedure\":\"id\",\"arguments\":{{...}}}}. Use arrays for variable lists and booleans for switches. Do not invent variables.\n\nProcedures:\n{}\n\nPerson's request:\n{}\n\n{}",
+        crate::registry::PROCEDURES_JSON, request, dataset_context(data, privacy)
+    );
+    let answer = match &backend.driver {
+        Driver::OpenAi { base, model, key } => openai(base, model, key.as_deref(), &prompt),
+        Driver::Anthropic { key } => anthropic(key, &prompt),
+        Driver::Harness { program, adapter } => harness(program, *adapter, &prompt),
+    }?;
+    let selected = crate::registry::selection(&answer)?;
+    crate::registry::validate_args(&registry, &selected, data)?;
+    Ok(selected)
 }
 
 fn curl_json(url: &str, headers: &[String], body: &str) -> Result<String, String> {

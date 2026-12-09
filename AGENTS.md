@@ -66,6 +66,7 @@ Do this review before each push, and when the owner asks.
 10. Write the findings and the changes in the commit message.
 
 ## Rules for future work
+- After every completed change, summarize what changed, where to check it in the app, how to test it, and what comes next. Use plain words for the non-coding owner.
 - Write our own code from the rules; never paste decompiled code or Stata text/help into this repo.
 - Mark any formula not confirmed from the binary, ado-files or manuals as `estimated` in mechanics.json.
 - Ideas next: `logit`, a do-file editor, reading `.dta` files.

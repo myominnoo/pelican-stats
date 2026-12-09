@@ -1,0 +1,112 @@
+{
+  "id": "ev_0d6e874861432c112c0cde27daf287f7b4a909fe4f5bb935322a61e6cefd43f3",
+  "subject": {
+    "kind": "mach-o",
+    "sha256": "9b870ae7cc2758941d29c50ea7186f956099e7a94ee9b766bbcf63966e2b33f7",
+    "name": "StataMP"
+  },
+  "operation": "core_target_triage",
+  "params": {
+    "path": "/Applications/Stata/StataMP.app/Contents/MacOS/StataMP"
+  },
+  "result": {
+    "architecture": "x86_64",
+    "bits": 64,
+    "dotnet_arch": null,
+    "entry_point": "0x100001400",
+    "format": "mach-o",
+    "format_name": "Mach-O (macOS, iOS)",
+    "kind": "executable",
+    "libraries": [
+      "/System/Library/Frameworks/ApplicationServices.framework/Versions/A/ApplicationServices",
+      "/System/Library/Frameworks/Cocoa.framework/Versions/A/Cocoa",
+      "/System/Library/Frameworks/QuartzCore.framework/Versions/A/QuartzCore",
+      "/System/Library/Frameworks/Security.framework/Versions/A/Security",
+      "/System/Library/Frameworks/SecurityFoundation.framework/Versions/A/SecurityFoundation",
+      "/System/Library/Frameworks/SystemConfiguration.framework/Versions/A/SystemConfiguration",
+      "/usr/lib/libstdc++.6.dylib",
+      "@executable_path/../Frameworks/Scintilla.framework/Versions/A/Scintilla",
+      "/usr/lib/libc++.1.dylib",
+      "/usr/lib/libSystem.B.dylib",
+      "/System/Library/Frameworks/AppKit.framework/Versions/C/AppKit",
+      "/System/Library/Frameworks/CoreFoundation.framework/Versions/A/CoreFoundation",
+      "/System/Library/Frameworks/CoreServices.framework/Versions/A/CoreServices",
+      "/System/Library/Frameworks/Foundation.framework/Versions/C/Foundation",
+      "/usr/lib/libobjc.A.dylib"
+    ],
+    "next_steps": [
+      {
+        "tool": "core_overview_show",
+        "why": "a one-page summary: sections, imports, counts"
+      },
+      {
+        "tool": "native_functions_list",
+        "why": "every function we found"
+      },
+      {
+        "tool": "native_strings_find",
+        "why": "find text the program shows or uses"
+      },
+      {
+        "tool": "native_function_study",
+        "why": "a full dossier on one function (start with main or the entry point)"
+      },
+      {
+        "tool": "core_feature_find",
+        "why": "follow a word you see in the app to the code behind it"
+      },
+      {
+        "tool": "apple_objc_classes_list",
+        "why": "Objective-C classes and their methods"
+      },
+      {
+        "tool": "apple_macho_show",
+        "why": "load commands, linked libraries, code signature"
+      }
+    ],
+    "operating_system": "Mac",
+    "plain_english": "StataMP is a program for Mac, built for x86_64 (64-bit). It looks like it was made with Objective-C.",
+    "recommended_toolsets": [
+      "core",
+      "native",
+      "apple"
+    ],
+    "stripped": false,
+    "symbol_table_stripped": false,
+    "toolchain_hints": [
+      {
+        "category": "language",
+        "evidence": "Objective-C metadata sections",
+        "id": "objc",
+        "label": "Objective-C",
+        "strength": "strong"
+      }
+    ]
+  },
+  "summary": "StataMP is a program for Mac, built for x86_64 (64-bit). It looks like it was made with Objective-C.",
+  "confidence": "observed",
+  "authority": "original-files",
+  "environment": {
+    "clean_room": false,
+    "engine": "builtin",
+    "engine_version": "0.6.1",
+    "host": "macos-aarch64"
+  },
+  "limitations": [
+    {
+      "code": "heuristic_hints",
+      "message": "toolchain and packer hints come from markers that can be faked or borrowed"
+    }
+  ],
+  "coverage": {
+    "status": "unknown"
+  },
+  "locations": [
+    {
+      "kind": "address",
+      "value": "0x100001400",
+      "label": "entry point"
+    }
+  ],
+  "links": []
+}

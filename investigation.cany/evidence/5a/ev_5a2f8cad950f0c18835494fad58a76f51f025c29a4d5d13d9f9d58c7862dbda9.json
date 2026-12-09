@@ -1,0 +1,45 @@
+{
+  "id": "ev_5a2f8cad950f0c18835494fad58a76f51f025c29a4d5d13d9f9d58c7862dbda9",
+  "subject": {
+    "kind": "mach-o",
+    "sha256": "9b870ae7cc2758941d29c50ea7186f956099e7a94ee9b766bbcf63966e2b33f7",
+    "name": "StataMP"
+  },
+  "operation": "native_function_pseudocode",
+  "params": {
+    "function": "0x100812b60"
+  },
+  "result": {
+    "engine": "ghidra",
+    "entry": "0x100812b60",
+    "function": "FUN_100812b60",
+    "pseudo_code": "\nint FUN_100812b60(double param_1,double param_2,long param_3,undefined4 param_4,undefined4 param_5,\n                 long param_6,char param_7,int param_8,double *param_9)\n\n{\n  undefined8 uVar1;\n  long lVar2;\n  long lVar3;\n  double dVar4;\n  double dVar5;\n  double dVar6;\n  double dVar7;\n  long local_78;\n  double local_40;\n  double local_20;\n  \n  dVar7 = DAT_1025e55c0;\n  if (*(char *)(param_3 + 0x44) != '\\0') {\n    dVar7 = param_1 * param_2 * DAT_101e822c8;\n  }\n  lVar2 = 0;\n  if (0 < (long)param_8) {\n    local_40 = DAT_1025e55c0;\n    local_20 = DAT_1025e55c0;\n    local_78 = 1;\n    do {\n      if (*(char *)(param_3 + 0x44) == '\\0') {\n        if (param_7 == '\\0') {\n          dVar4 = *param_9;\n          dVar6 = (dVar4 * (double)param_6) / param_1;\n          dVar5 = (double)FUN_1006c6800(dVar6,DAT_101e82230);\n          dVar4 = (double)FUN_100c12e20(param_1 * dVar5,dVar4 * (double)param_6,0);\n          if (dVar4 < DAT_1015e96d0) {\n            lVar3 = (long)dVar5;\n            if (lVar3 < param_6) {\n              uVar1 = FUN_1005bf680(DAT_102647158,param_5,lVar3);\n              dVar4 = (double)FUN_1005bcfa0(DAT_102647158,param_4,uVar1);\n              uVar1 = FUN_1005bf680(DAT_102647158,param_5,lVar3 + 1);\n              dVar6 = (double)FUN_1005bcfa0(DAT_102647158,param_4,uVar1);\n              *param_9 = (dVar4 + dVar6) / DAT_101e82238;\n              goto LAB_1008130af;\n            }\n            goto LAB_100812eb9;\n          }\n          uVar1 = FUN_1005bf680(DAT_102647158,param_5,(long)dVar6 + 1);\n        }\n        else {\n          dVar4 = *param_9 * (double)(param_6 + 1);\n          dVar6 = dVar4 / param_1;\n          dVar5 = (double)FUN_1006c6800(dVar6,DAT_101e82230);\n          if (dVar4 == param_1 * dVar5) {\n            uVar1 = FUN_1005bf680(DAT_102647158,param_5,(long)dVar5);\n          }\n          else {\n            lVar3 = (long)dVar6;\n            if (lVar3 < 1) {\n              if (lVar3 == 0) {\n                uVar1 = FUN_1005bf680(DAT_102647158,param_5,1);\n                goto LAB_10081309b;\n              }\n            }\n            else if (lVar3 < param_6) {\n              uVar1 = FUN_1005bf680(DAT_102647158,param_5,lVar3);\n              dVar4 = (double)FUN_1005bcfa0(DAT_102647158,param_4,uVar1);\n              uVar1 = FUN_1005bf680(DAT_102647158,param_5,lVar3 + 1);\n              dVar5 = (double)FUN_1005bcfa0(DAT_102647158,param_4,uVar1);\n              *param_9 = (DAT_101e82230 - (dVar6 - (double)lVar3)) * dVar4 +\n                         (dVar6 - (double)lVar3) * dVar5;\n              goto LAB_1008130af;\n            }\n            if (lVar3 != param_6) goto LAB_1008130af;\nLAB_100812eb9:\n            uVar1 = FUN_1005bf680(DAT_102647158,param_5,param_6);\n          }\n        }\nLAB_10081309b:\n        dVar4 = (double)FUN_1005bcfa0(DAT_102647158,param_4,uVar1);\n        *param_9 = dVar4;\n      }\n      else {\n        dVar6 = *param_9 * param_2;\n        for (dVar4 = local_40; local_40 = dVar4, dVar4 = param_1 * local_40, dVar4 < dVar6;\n            dVar4 = local_40 + dVar4) {\n          FUN_100915810(DAT_101e80abc);\n          if (DAT_1025e3ef8 != 0) {\n            return DAT_1025e3ef8;\n          }\n          uVar1 = FUN_1005bf680(DAT_102647158,param_5,local_78);\n          dVar4 = (double)FUN_1009dccf0(param_3,*(undefined8 *)(param_3 + 0x60),uVar1);\n          local_78 = local_78 + 1;\n          local_20 = local_40;\n        }\n        lVar3 = local_78 + -1;\n        uVar1 = FUN_1005bf680(DAT_102647158,param_5,lVar3);\n        dVar5 = (double)FUN_1005bcfa0(DAT_102647158,param_4,uVar1);\n        *param_9 = dVar5;\n        if (dVar4 < dVar6 + dVar7) {\n          if (dVar6 - dVar7 < param_1 * local_20) {\n            if ((dVar6 != dVar4) || (NAN(dVar6) || NAN(dVar4))) goto LAB_1008130af;\n          }\n          if (lVar3 < param_6) {\n            uVar1 = FUN_1005bf680(DAT_102647158,param_5,local_78);\n            dVar4 = (double)FUN_1005bcfa0(DAT_102647158,param_4,uVar1);\n            *param_9 = (*param_9 + dVar4) / DAT_101e82238;\n          }\n        }\n        else if ((dVar6 - dVar7 < param_1 * local_20) && (1 < lVar3)) {\n          uVar1 = FUN_1005bf680(DAT_102647158,param_5,local_78 + -2);\n          dVar4 = (double)FUN_1005bcfa0(DAT_102647158,param_4,uVar1);\n          *param_9 = (dVar4 + *param_9) / DAT_101e82238;\n        }\n      }\nLAB_1008130af:\n      lVar2 = lVar2 + 1;\n      param_9 = param_9 + 1;\n    } while (lVar2 < param_8);\n  }\n  return DAT_1025e3ef8;\n}\n\n",
+    "signature": "int FUN_100812b60(double param_1,double param_2,long param_3,undefined4 param_4,undefined4 param_5,long param_6,char param_7,int param_8,double *param_9);"
+  },
+  "summary": "Pseudo-C for FUN_100812b60 from the Deep engine (120 lines).",
+  "confidence": "derived",
+  "authority": "original-files",
+  "environment": {
+    "clean_room": false,
+    "engine": "ghidra",
+    "engine_version": "12.1.4",
+    "host": "macos-aarch64"
+  },
+  "limitations": [
+    {
+      "code": "deep_engine",
+      "message": "the pseudo-C comes from the external Deep engine (Ghidra), not the original source"
+    }
+  ],
+  "coverage": {
+    "status": "unknown"
+  },
+  "locations": [
+    {
+      "kind": "address",
+      "value": "0x100812b60"
+    }
+  ],
+  "links": [],
+  "carries_target_content": true
+}

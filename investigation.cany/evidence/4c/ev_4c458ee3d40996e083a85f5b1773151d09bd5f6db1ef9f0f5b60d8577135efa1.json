@@ -1,0 +1,45 @@
+{
+  "id": "ev_4c458ee3d40996e083a85f5b1773151d09bd5f6db1ef9f0f5b60d8577135efa1",
+  "subject": {
+    "kind": "mach-o",
+    "sha256": "9b870ae7cc2758941d29c50ea7186f956099e7a94ee9b766bbcf63966e2b33f7",
+    "name": "StataMP"
+  },
+  "operation": "native_function_pseudocode",
+  "params": {
+    "function": "0x1007df2c0"
+  },
+  "result": {
+    "engine": "ghidra",
+    "entry": "0x1007df2c0",
+    "function": "FUN_1007df2c0",
+    "pseudo_code": "\nvoid FUN_1007df2c0(long param_1,char *param_2)\n\n{\n  ushort uVar1;\n  int iVar2;\n  undefined8 uVar3;\n  char *pcVar4;\n  undefined1 auVar5 [16];\n  undefined1 local_128 [264];\n  undefined1 auVar6 [15];\n  \n  DAT_1026d6b24 = 1;\n  FUN_1008fc400();\n  if (*(byte *)(param_1 + 0xd9) - 3 < 2) {\n    if (*param_2 != '\\0') {\n      FUN_1008fb960(param_2);\n      FUN_1008fc400();\n    }\n    DAT_1026d6b24 = 1;\n    FUN_1008fb550();\n    FUN_1008fb660(\"{bf:convergence not achieved}\");\n    DAT_1026d6b24 = 1;\n    iVar2 = 0x18;\n  }\n  else if (*param_2 == '\\0') {\n    iVar2 = 0;\n  }\n  else {\n    FUN_1008fb960(param_2);\n    pcVar4 = (char *)((ulong)param_2 & 0xfffffffffffffff0);\n    auVar6 = SUB1615((undefined1  [16])0x0,1);\n    auVar5[0] = -(*pcVar4 == '\\0');\n    auVar5[1] = -(pcVar4[1] == '\\0');\n    auVar5[2] = -(pcVar4[2] == '\\0');\n    auVar5[3] = -(pcVar4[3] == '\\0');\n    auVar5[4] = -(pcVar4[4] == '\\0');\n    auVar5[5] = -(pcVar4[5] == '\\0');\n    auVar5[6] = -(pcVar4[6] == '\\0');\n    auVar5[7] = -(pcVar4[7] == '\\0');\n    auVar5[8] = -(pcVar4[8] == '\\0');\n    auVar5[9] = -(auVar6[8] == pcVar4[9]);\n    auVar5[10] = -(auVar6[9] == pcVar4[10]);\n    auVar5[0xb] = -(auVar6[10] == pcVar4[0xb]);\n    auVar5[0xc] = -(auVar6[0xb] == pcVar4[0xc]);\n    auVar5[0xd] = -(auVar6[0xc] == pcVar4[0xd]);\n    auVar5[0xe] = -(auVar6[0xd] == pcVar4[0xe]);\n    auVar5[0xf] = -(auVar6[0xe] == pcVar4[0xf]);\n    uVar1 = (ushort)((ushort)(SUB161(auVar5 >> 7,0) & 1) |\n                     (ushort)(SUB161(auVar5 >> 0xf,0) & 1) << 1 |\n                     (ushort)(SUB161(auVar5 >> 0x17,0) & 1) << 2 |\n                     (ushort)(SUB161(auVar5 >> 0x1f,0) & 1) << 3 |\n                     (ushort)(SUB161(auVar5 >> 0x27,0) & 1) << 4 |\n                     (ushort)(SUB161(auVar5 >> 0x2f,0) & 1) << 5 |\n                     (ushort)(SUB161(auVar5 >> 0x37,0) & 1) << 6 |\n                     (ushort)(SUB161(auVar5 >> 0x3f,0) & 1) << 7 |\n                     (ushort)(SUB161(auVar5 >> 0x47,0) & 1) << 8 |\n                     (ushort)(SUB161(auVar5 >> 0x4f,0) & 1) << 9 |\n                     (ushort)(SUB161(auVar5 >> 0x57,0) & 1) << 10 |\n                     (ushort)(SUB161(auVar5 >> 0x5f,0) & 1) << 0xb |\n                     (ushort)(SUB161(auVar5 >> 0x67,0) & 1) << 0xc |\n                     (ushort)(SUB161(auVar5 >> 0x6f,0) & 1) << 0xd |\n                     (ushort)(SUB161(auVar5 >> 0x77,0) & 1) << 0xe |\n                    (ushort)(auVar5[0xf] >> 7) << 0xf) >> ((byte)param_2 & 0xf);\n    iVar2 = 0;\n    if (uVar1 != 0) {\n      for (; (uVar1 >> iVar2 & 1) == 0; iVar2 = iVar2 + 1) {\n      }\n    }\n    if (uVar1 == 0) {\n      iVar2 = FUN_101408d00();\n    }\n  }\n  FUN_1008fba70(0x32 - iVar2);\n  FUN_1008fb960(\"Number of obs   = \");\n  DAT_1026d6b24 = 0;\n  uVar3 = FUN_100c69fc0(local_128,10,*(undefined8 *)(param_1 + 0xa8));\n  FUN_1008fb960(uVar3);\n  FUN_1008fc400();\n  return;\n}\n\n",
+    "signature": "void FUN_1007df2c0(long param_1,char *param_2);"
+  },
+  "summary": "Pseudo-C for FUN_1007df2c0 from the Deep engine (82 lines).",
+  "confidence": "derived",
+  "authority": "original-files",
+  "environment": {
+    "clean_room": false,
+    "engine": "ghidra",
+    "engine_version": "12.1.4",
+    "host": "macos-aarch64"
+  },
+  "limitations": [
+    {
+      "code": "deep_engine",
+      "message": "the pseudo-C comes from the external Deep engine (Ghidra), not the original source"
+    }
+  ],
+  "coverage": {
+    "status": "unknown"
+  },
+  "locations": [
+    {
+      "kind": "address",
+      "value": "0x1007df2c0"
+    }
+  ],
+  "links": [],
+  "carries_target_content": true
+}

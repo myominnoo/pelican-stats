@@ -1,0 +1,249 @@
+{
+  "id": "ev_3500d0d178949ddb530ffb76684e46b71a962702403e9573b559c3f44b6e159b",
+  "subject": {
+    "kind": "mach-o",
+    "sha256": "9b870ae7cc2758941d29c50ea7186f956099e7a94ee9b766bbcf63966e2b33f7",
+    "name": "StataMP"
+  },
+  "operation": "native_functions_list",
+  "params": {
+    "limit": 20,
+    "offset": 0
+  },
+  "result": {
+    "functions": [
+      {
+        "address": "0x100000000",
+        "blocks": 1,
+        "found_by": "symbol",
+        "instructions": 1,
+        "name": "__mh_execute_header",
+        "name_source": "symbol",
+        "size": 1,
+        "thunk_of": null
+      },
+      {
+        "address": "0x100001400",
+        "blocks": 4,
+        "found_by": "entry_point",
+        "instructions": 18,
+        "name": "entry",
+        "name_source": "entry_point",
+        "size": 59,
+        "thunk_of": null
+      },
+      {
+        "address": "0x100001440",
+        "blocks": 14,
+        "found_by": "function_starts",
+        "instructions": 105,
+        "name": "sub_100001440",
+        "name_source": "generated",
+        "size": 495,
+        "thunk_of": null
+      },
+      {
+        "address": "0x100001630",
+        "blocks": 28,
+        "found_by": "function_starts",
+        "instructions": 177,
+        "name": "sub_100001630",
+        "name_source": "generated",
+        "size": 800,
+        "thunk_of": null
+      },
+      {
+        "address": "0x100001970",
+        "blocks": 4,
+        "found_by": "function_starts",
+        "instructions": 23,
+        "name": "sub_100001970",
+        "name_source": "generated",
+        "size": 97,
+        "thunk_of": null
+      },
+      {
+        "address": "0x1000019e0",
+        "blocks": 8,
+        "found_by": "function_starts",
+        "instructions": 37,
+        "name": "sub_1000019e0",
+        "name_source": "generated",
+        "size": 172,
+        "thunk_of": null
+      },
+      {
+        "address": "0x100001a90",
+        "blocks": 10,
+        "found_by": "function_starts",
+        "instructions": 75,
+        "name": "sub_100001a90",
+        "name_source": "generated",
+        "size": 352,
+        "thunk_of": null
+      },
+      {
+        "address": "0x100001bf0",
+        "blocks": 10,
+        "found_by": "function_starts",
+        "instructions": 64,
+        "name": "sub_100001bf0",
+        "name_source": "generated",
+        "size": 294,
+        "thunk_of": null
+      },
+      {
+        "address": "0x100001d20",
+        "blocks": 7,
+        "found_by": "function_starts",
+        "instructions": 42,
+        "name": "sub_100001d20",
+        "name_source": "generated",
+        "size": 187,
+        "thunk_of": null
+      },
+      {
+        "address": "0x100001de0",
+        "blocks": 21,
+        "found_by": "function_starts",
+        "instructions": 131,
+        "name": "sub_100001de0",
+        "name_source": "generated",
+        "size": 578,
+        "thunk_of": null
+      },
+      {
+        "address": "0x100002030",
+        "blocks": 16,
+        "found_by": "function_starts",
+        "instructions": 65,
+        "name": "sub_100002030",
+        "name_source": "generated",
+        "size": 294,
+        "thunk_of": null
+      },
+      {
+        "address": "0x100002160",
+        "blocks": 25,
+        "found_by": "function_starts",
+        "instructions": 156,
+        "name": "sub_100002160",
+        "name_source": "generated",
+        "size": 784,
+        "thunk_of": null
+      },
+      {
+        "address": "0x100002470",
+        "blocks": 8,
+        "found_by": "function_starts",
+        "instructions": 45,
+        "name": "sub_100002470",
+        "name_source": "generated",
+        "size": 207,
+        "thunk_of": null
+      },
+      {
+        "address": "0x100002540",
+        "blocks": 6,
+        "found_by": "function_starts",
+        "instructions": 60,
+        "name": "sub_100002540",
+        "name_source": "generated",
+        "size": 259,
+        "thunk_of": null
+      },
+      {
+        "address": "0x100002650",
+        "blocks": 6,
+        "found_by": "function_starts",
+        "instructions": 62,
+        "name": "sub_100002650",
+        "name_source": "generated",
+        "size": 269,
+        "thunk_of": null
+      },
+      {
+        "address": "0x100002760",
+        "blocks": 6,
+        "found_by": "function_starts",
+        "instructions": 43,
+        "name": "sub_100002760",
+        "name_source": "generated",
+        "size": 191,
+        "thunk_of": null
+      },
+      {
+        "address": "0x100002820",
+        "blocks": 4,
+        "found_by": "function_starts",
+        "instructions": 28,
+        "name": "sub_100002820",
+        "name_source": "generated",
+        "size": 118,
+        "thunk_of": null
+      },
+      {
+        "address": "0x1000028a0",
+        "blocks": 8,
+        "found_by": "function_starts",
+        "instructions": 42,
+        "name": "sub_1000028a0",
+        "name_source": "generated",
+        "size": 182,
+        "thunk_of": null
+      },
+      {
+        "address": "0x100002960",
+        "blocks": 6,
+        "found_by": "function_starts",
+        "instructions": 35,
+        "name": "sub_100002960",
+        "name_source": "generated",
+        "size": 145,
+        "thunk_of": null
+      },
+      {
+        "address": "0x100002a00",
+        "blocks": 6,
+        "found_by": "function_starts",
+        "instructions": 35,
+        "name": "sub_100002a00",
+        "name_source": "generated",
+        "size": 148,
+        "thunk_of": null
+      }
+    ],
+    "total": 50000
+  },
+  "summary": "50000 functions (showing 20).",
+  "confidence": "derived",
+  "authority": "original-files",
+  "environment": {
+    "clean_room": false,
+    "engine": "builtin",
+    "engine_version": "0.6.1",
+    "host": "macos-aarch64"
+  },
+  "limitations": [
+    {
+      "code": "function_limit",
+      "message": "function discovery stopped after 50000 functions; the function list is incomplete and some code is not analysed"
+    },
+    {
+      "code": "indirect_jumps_unresolved",
+      "message": "2337 indirect jumps could not be resolved; code they reach may be missing"
+    },
+    {
+      "code": "static_analysis_only",
+      "message": "functions reached only through computed pointers or at run time may be missing; absence is not proof"
+    }
+  ],
+  "coverage": {
+    "status": "partial",
+    "examined": 20,
+    "total": 50000,
+    "next_offset": 20
+  },
+  "locations": [],
+  "links": []
+}

@@ -1,0 +1,87 @@
+{
+  "id": "ev_54531f636552c388033122753f69036d9aea31bf252777b05ca184e88c1939fd",
+  "subject": {
+    "kind": "mach-o",
+    "sha256": "9b870ae7cc2758941d29c50ea7186f956099e7a94ee9b766bbcf63966e2b33f7",
+    "name": "StataMP"
+  },
+  "operation": "native_strings_find",
+  "params": {
+    "case_sensitive": false,
+    "limit": 5,
+    "mode": "literal",
+    "offset": 0,
+    "pattern": "omitted because of collinearity"
+  },
+  "result": {
+    "matches": [
+      {
+        "address": "0x10143a464",
+        "references": [
+          {
+            "from": "0x10064203e",
+            "function": "sub_100641f80"
+          }
+        ],
+        "section": "__cstring",
+        "text": " omitted because of collinearity\n"
+      },
+      {
+        "address": "0x10143aae4",
+        "references": [
+          {
+            "from": "0x100653ce1",
+            "function": "sub_100653bd0"
+          }
+        ],
+        "section": "__cstring",
+        "text": "note: %s omitted because of collinearity"
+      },
+      {
+        "address": "0x10144654c",
+        "references": [
+          {
+            "from": "0x100863c6d",
+            "function": "sub_100863be0"
+          }
+        ],
+        "section": "__cstring",
+        "text": "%s omitted because of collinearity\n"
+      },
+      {
+        "address": "0x101e7328b",
+        "references": [
+          {
+            "from": "0x101e72b28",
+            "function": null
+          }
+        ],
+        "section": "__data",
+        "text": "%s omitted because of collinearity.\n"
+      }
+    ],
+    "total": 4
+  },
+  "summary": "4 strings match \"omitted because of collinearity\".",
+  "confidence": "observed",
+  "authority": "original-files",
+  "environment": {
+    "clean_room": false,
+    "engine": "builtin",
+    "engine_version": "0.6.1",
+    "host": "macos-aarch64"
+  },
+  "limitations": [
+    {
+      "code": "data_sections_only",
+      "message": "only strings stored in the file are searched (absence is not proof)"
+    }
+  ],
+  "coverage": {
+    "status": "complete",
+    "examined": 4,
+    "total": 4
+  },
+  "locations": [],
+  "links": []
+}

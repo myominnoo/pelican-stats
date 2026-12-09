@@ -1,0 +1,594 @@
+{
+  "id": "ev_a5e9582ee75cfc818d80ea4c2142e2e277a29b242922d797cfc033eccc6736a3",
+  "subject": {
+    "kind": "mach-o",
+    "sha256": "9b870ae7cc2758941d29c50ea7186f956099e7a94ee9b766bbcf63966e2b33f7",
+    "name": "StataMP"
+  },
+  "operation": "native_strings_find",
+  "params": {
+    "case_sensitive": false,
+    "limit": 50,
+    "mode": "literal",
+    "offset": 0,
+    "pattern": "regress"
+  },
+  "result": {
+    "matches": [
+      {
+        "address": "0x10142cb5c",
+        "references": [
+          {
+            "from": "0x10042a431",
+            "function": "sub_10042a1b0"
+          }
+        ],
+        "section": "__cstring",
+        "text": "regress"
+      },
+      {
+        "address": "0x1014310e4",
+        "references": [
+          {
+            "from": "0x1004a9e00",
+            "function": "sub_1004a9ca0"
+          }
+        ],
+        "section": "__cstring",
+        "text": "Cox regression"
+      },
+      {
+        "address": "0x101435b44",
+        "references": [
+          {
+            "from": "0x1005fb601",
+            "function": "sub_1005fb5f0"
+          }
+        ],
+        "section": "__cstring",
+        "text": "regressor"
+      },
+      {
+        "address": "0x10144202c",
+        "references": [
+          {
+            "from": "0x100788de2",
+            "function": "sub_100788d50"
+          }
+        ],
+        "section": "__cstring",
+        "text": "Multinomial logistic regression"
+      },
+      {
+        "address": "0x101445a9c",
+        "references": [
+          {
+            "from": "0x100819e0c",
+            "function": "sub_100819da0"
+          }
+        ],
+        "section": "__cstring",
+        "text": "Conditional (fixed-effects) logistic regression"
+      },
+      {
+        "address": "0x1014460a8",
+        "references": [
+          {
+            "from": "0x100844d88",
+            "function": "sub_100844b30"
+          }
+        ],
+        "section": "__cstring",
+        "text": "Logistic regression"
+      },
+      {
+        "address": "0x1014460d0",
+        "references": [
+          {
+            "from": "0x100844dc3",
+            "function": "sub_100844b30"
+          }
+        ],
+        "section": "__cstring",
+        "text": " regression"
+      },
+      {
+        "address": "0x10144684c",
+        "references": [
+          {
+            "from": "0x100876d2a",
+            "function": "sub_1008758e0"
+          }
+        ],
+        "section": "__cstring",
+        "text": "regress_estat"
+      },
+      {
+        "address": "0x1014468b0",
+        "references": [
+          {
+            "from": "0x1008810f1",
+            "function": "sub_1008810a0"
+          }
+        ],
+        "section": "__cstring",
+        "text": "Instrumental variables (2SLS) regression\n"
+      },
+      {
+        "address": "0x1014469a4",
+        "references": [
+          {
+            "from": "0x100881844",
+            "function": "sub_100881820"
+          }
+        ],
+        "section": "__cstring",
+        "text": "Instrumental variables (2SLS) regression"
+      },
+      {
+        "address": "0x1014469d0",
+        "references": [
+          {
+            "from": "0x100881859",
+            "function": "sub_100881820"
+          }
+        ],
+        "section": "__cstring",
+        "text": "Linear regression"
+      },
+      {
+        "address": "0x10144ec5c",
+        "references": [
+          {
+            "from": "0x10095d4cd",
+            "function": "sub_10095d3e0"
+          }
+        ],
+        "section": "__cstring",
+        "text": "Censored normal regression"
+      },
+      {
+        "address": "0x101454294",
+        "references": [
+          {
+            "from": "0x100a3a566",
+            "function": "sub_100a3a4c0"
+          }
+        ],
+        "section": "__cstring",
+        "text": "_regress must be called before calling _reg_to_anova\n"
+      },
+      {
+        "address": "0x10162a880",
+        "references": [
+          {
+            "from": "0x100ba613a",
+            "function": "-[STScintillaView initWithFrame:]"
+          }
+        ],
+        "section": "__const",
+        "text": "AsArray_char AsArray_dup AsArray_top Corr Corrslowly Dmatrix Get_MVB Hilbert Kmatrix LagOf Lmatrix MGARCH_HELPER_CHECK_GARCH_PARAM MGARCH_HELPER_CHECK_INIT_DF MGARCH_HELPER_CHECK_INIT_LAMBDA MGARCH_HELPER_GARCH_LOOP MGARCH_HELPER_GET_DATA MGARCH_HELPER_GET_GARCH_PARAMS MGARCH_HELPER_GET_OLS_RESIDUALS MGARCH_HELPER_GRID_SEARCH_DCC MGARCH_HELPER_GRID_SEARCH_VCC MGARCH_LL_CCC MGARCH_LL_DCC MGARCH_LL_OPT_CCC MGARCH_LL_OPT_DCC MGARCH_LL_OPT_VCC MGARCH_LL_VCC MGARCH_eqinfo MGARCH_eqinfo_fillin MGARCH_eqinfo_init MGARCH_main_CCC MGARCH_main_DCC MGARCH_main_VCC MGARCH_mlinfo MGARCH_mlinfo_from MGARCH_mlinfo_init MGARCH_mlinfo_parse MGARCH_predict_CCC MGARCH_predict_DCC MGARCH_predict_VCC MissEM__init Mopt_check Mopt_drop_external Mopt_error Mopt_get_b0 Mopt_get_counts Mopt_get_external Mopt_graph_gen Mopt_init_regetviews Mopt_maxmin Mopt_model Mopt_new_external Mopt_plot_gen Mopt_query Mopt_report Mopt_score Mopt_search Mopt_set_b0 Mopt_set_count Mopt_set_trace Mopt_tracelevel Toeplitz Vandermonde _DA_Norm _DA_Norm__init _DVECH_DoWork _DVECH_GetMats _DVECH_Info _DVECH_cvar _DVECH_falast_u _DVECH_putinit _DVECH_putinit_b0 _DVECH_v2gapsfast _DVECH_v2nogaps _DVECH_xparse _DataHold _EM_Norm _Get_MVBx _Imp_base _Imp_chained _Imp_chained_by _Imp_intreg _Imp_intreg_by _Imp_logit _Imp_logit_by _Imp_mlogit _Imp_mlogit_by _Imp_monotone _Imp_monotone_by _Imp_mvn _Imp_mvn_by _Imp_nbreg _Imp_nbreg_by _Imp_ologit _Imp_ologit_by _Imp_pmm _Imp_pmm_by _Imp_poisson _Imp_poisson_by _Imp_regress _Imp_regress_by _Imp_sequential _Imp_truncreg _Imp_truncreg_by _Mi_Combine _Mi_Estimate _Mis _Mis_Est _TSFILTER_bkFilter _TSFILTER_bwFilter _TSFILTER_cfFilter _TSFILTER_getCycle _TSFILTER_getQ _TSFILTER_getSigma _TSFILTER_getVarNames _TSFILTER_hpFilter _TSFILTER_removeDrift _XTDPD_LGMMIV_info __marg_cr __marg_cr_eval __marg_cr_h __marg_dydx __marg_dydx_ceval __marg_dydx_cr __marg_dydx_cr2 __marg_dydx_cr2_eval1 __marg_dydx_cr2_eval2 __marg_dydx_cr2_h1 __marg_dydx_cr2_h2 __marg_dydx_cr_eval __marg_dydx_cr_h __marg_dydx_deval __marg_dydx_eval __marg_dydx_h __marg_eval __matchnn_lsfit __st_estcheckversion __st_estcorruptfile __st_estfindopenslot __st_estgetnewtoc __st_estgotonum __st_estimatesdescusing_wrk __st_estimatesdescusing_wrk_1 __st_estimatesdescusing_wrk_2 __st_estimatessave_wrk __st_estimatesuse_wrk __st_estimatesuse_wrk_1 __st_estimatesuse_wrk_2 __st_estimatesuse_wrk_3 __st_estmarksection __st_estnotfound __st_estreadheader_1 __st_estreadmacros_1 __st_estreadmacros_3 __st_estreadmatrices_1 __st_estreadscalars_1 __st_estreadscalars_3 __st_estreadusb_1 __st_estreadusbstripe_1 __st_estreadusbvlab_3 __st_estsafefgetmatrix __st_estsafegetematrix __st_estsafegetusb __st_estsafegetusbstripe __st_estsafegetusbvlab __st_estsafeputematrix __st_estsafeputusb __st_estsafeputusbstripe __st_estsafeputusbvlab __st_estusberror _apply_linear_constraints _arfima_0d0_acf _arfima_MLE _arfima_acf _arfima_acov _arfima_am_idx _arfima_append_b _arfima_b2pars _arfima_check_parameters _arfima_con_likelihood _arfima_d0_evallike _arfima_display_error _arfima_dtransform _arfima_entry _arfima_entry_e _arfima_entry_p _arfima_fft _arfima_info _arfima_init_A _arfima_init_ar _arfima_init_b _arfima_init_c0 _arfima_init_d _arfima_init_ma _arfima_lag _arfima_likelihood _arfima_mpl_likelihood _arfima_opt_likelihood _arfima_periodogram _arfima_post _arfima_psi _arfima_v2_evallike _arfimaacf _arfimavalidate _arma_acf _arma_colprod _arma_xi _armapsectrum _b_check_cols _b_check_rows _b_compute_multi_line_tsop _b_get_scalar _b_linesize _b_stat _b_table _bitand _boxcox_lambda _boxcox_lhs _boxcox_rhs _boxcox_smearing _boxcox_theta _chk_M _chk_omitted _cholinv _cholsolve _clogit_d _clogit_mfx _clogit_mfx_dgde _clogit_mfx_dpde _clogit_mfx_fx _clogit_prob _cns_eigen _coef_table _contour_add_point _contour_ccuts _contour_filled _contour_filled_cell _contour_filled_level _contour_filled_missing _contour_filled_wrk _contour_follow_line _contour_grid_mark _contour_heatmap _contour_heatmap_wrk _contour_line _contour_line_cell _contour_line_cell_connect _contour_line_cell_missing _contour_line_cornerout"
+      },
+      {
+        "address": "0x101db52ca",
+        "references": [
+          {
+            "from": "0x101dd79e0",
+            "function": null
+          }
+        ],
+        "section": "__data",
+        "text": "maximum autoregressive lag"
+      },
+      {
+        "address": "0x101dba4dc",
+        "references": [
+          {
+            "from": "0x101ddaa18",
+            "function": null
+          }
+        ],
+        "section": "__data",
+        "text": "etregress"
+      },
+      {
+        "address": "0x101dba4ff",
+        "references": [
+          {
+            "from": "0x101ddaa30",
+            "function": null
+          }
+        ],
+        "section": "__data",
+        "text": "etregress"
+      },
+      {
+        "address": "0x101dba524",
+        "references": [
+          {
+            "from": "0x101ddaa48",
+            "function": null
+          }
+        ],
+        "section": "__data",
+        "text": "etregress"
+      },
+      {
+        "address": "0x101dba53f",
+        "references": [
+          {
+            "from": "0x101ddaa60",
+            "function": null
+          }
+        ],
+        "section": "__data",
+        "text": "etregress"
+      },
+      {
+        "address": "0x101dba570",
+        "references": [
+          {
+            "from": "0x101ddaa78",
+            "function": null
+          }
+        ],
+        "section": "__data",
+        "text": "etregress"
+      },
+      {
+        "address": "0x101dba5a4",
+        "references": [
+          {
+            "from": "0x101ddaa90",
+            "function": null
+          }
+        ],
+        "section": "__data",
+        "text": "etregress"
+      },
+      {
+        "address": "0x101dba5cc",
+        "references": [
+          {
+            "from": "0x101ddaaa8",
+            "function": null
+          }
+        ],
+        "section": "__data",
+        "text": "etregress"
+      },
+      {
+        "address": "0x101dba5ee",
+        "references": [
+          {
+            "from": "0x101ddaac0",
+            "function": null
+          }
+        ],
+        "section": "__data",
+        "text": "etregress"
+      },
+      {
+        "address": "0x101dba60f",
+        "references": [
+          {
+            "from": "0x101ddaad8",
+            "function": null
+          }
+        ],
+        "section": "__data",
+        "text": "etregress"
+      },
+      {
+        "address": "0x101dba63e",
+        "references": [
+          {
+            "from": "0x101ddaaf0",
+            "function": null
+          }
+        ],
+        "section": "__data",
+        "text": "etregress"
+      },
+      {
+        "address": "0x101dba66b",
+        "references": [
+          {
+            "from": "0x101ddab08",
+            "function": null
+          }
+        ],
+        "section": "__data",
+        "text": "etregress"
+      },
+      {
+        "address": "0x101dba698",
+        "references": [
+          {
+            "from": "0x101ddab20",
+            "function": null
+          }
+        ],
+        "section": "__data",
+        "text": "etregress"
+      },
+      {
+        "address": "0x101dba6d7",
+        "references": [
+          {
+            "from": "0x101ddab38",
+            "function": null
+          }
+        ],
+        "section": "__data",
+        "text": "etregress"
+      },
+      {
+        "address": "0x101dba710",
+        "references": [
+          {
+            "from": "0x101ddab50",
+            "function": null
+          }
+        ],
+        "section": "__data",
+        "text": "etregress"
+      },
+      {
+        "address": "0x101dba728",
+        "references": [
+          {
+            "from": "0x101ddab68",
+            "function": null
+          }
+        ],
+        "section": "__data",
+        "text": "etregress"
+      },
+      {
+        "address": "0x101dba769",
+        "references": [
+          {
+            "from": "0x101ddab80",
+            "function": null
+          }
+        ],
+        "section": "__data",
+        "text": "etregress"
+      },
+      {
+        "address": "0x101dba7aa",
+        "references": [
+          {
+            "from": "0x101ddab98",
+            "function": null
+          }
+        ],
+        "section": "__data",
+        "text": "etregress"
+      },
+      {
+        "address": "0x101dba7c6",
+        "references": [
+          {
+            "from": "0x101ddabb0",
+            "function": null
+          }
+        ],
+        "section": "__data",
+        "text": "etregress"
+      },
+      {
+        "address": "0x101dba809",
+        "references": [
+          {
+            "from": "0x101ddabc8",
+            "function": null
+          }
+        ],
+        "section": "__data",
+        "text": "etregress"
+      },
+      {
+        "address": "0x101dba822",
+        "references": [
+          {
+            "from": "0x101ddabe0",
+            "function": null
+          }
+        ],
+        "section": "__data",
+        "text": "etregress"
+      },
+      {
+        "address": "0x101dba84c",
+        "references": [
+          {
+            "from": "0x101ddabf8",
+            "function": null
+          }
+        ],
+        "section": "__data",
+        "text": "etregress"
+      },
+      {
+        "address": "0x101dba86a",
+        "references": [
+          {
+            "from": "0x101ddac10",
+            "function": null
+          }
+        ],
+        "section": "__data",
+        "text": "etregress"
+      },
+      {
+        "address": "0x101dba8a1",
+        "references": [
+          {
+            "from": "0x101ddac28",
+            "function": null
+          }
+        ],
+        "section": "__data",
+        "text": "etregress"
+      },
+      {
+        "address": "0x101dba8ba",
+        "references": [
+          {
+            "from": "0x101ddac40",
+            "function": null
+          }
+        ],
+        "section": "__data",
+        "text": "etregress"
+      },
+      {
+        "address": "0x101dba8ed",
+        "references": [
+          {
+            "from": "0x101ddac58",
+            "function": null
+          }
+        ],
+        "section": "__data",
+        "text": "etregress"
+      },
+      {
+        "address": "0x101dba8ff",
+        "references": [
+          {
+            "from": "0x101ddac70",
+            "function": null
+          }
+        ],
+        "section": "__data",
+        "text": "etregress"
+      },
+      {
+        "address": "0x101dba93a",
+        "references": [
+          {
+            "from": "0x101ddac88",
+            "function": null
+          }
+        ],
+        "section": "__data",
+        "text": "etregress"
+      },
+      {
+        "address": "0x101dba975",
+        "references": [
+          {
+            "from": "0x101ddaca0",
+            "function": null
+          }
+        ],
+        "section": "__data",
+        "text": "etregress"
+      },
+      {
+        "address": "0x101dba9a1",
+        "references": [
+          {
+            "from": "0x101ddacb8",
+            "function": null
+          }
+        ],
+        "section": "__data",
+        "text": "etregress"
+      },
+      {
+        "address": "0x101dba9e2",
+        "references": [
+          {
+            "from": "0x101ddacd0",
+            "function": null
+          }
+        ],
+        "section": "__data",
+        "text": "etregress"
+      },
+      {
+        "address": "0x101dbaa2b",
+        "references": [
+          {
+            "from": "0x101ddace8",
+            "function": null
+          }
+        ],
+        "section": "__data",
+        "text": "etregress"
+      },
+      {
+        "address": "0x101dbaa74",
+        "references": [
+          {
+            "from": "0x101ddad00",
+            "function": null
+          }
+        ],
+        "section": "__data",
+        "text": "etregress"
+      },
+      {
+        "address": "0x101dbaa96",
+        "references": [
+          {
+            "from": "0x101ddad18",
+            "function": null
+          }
+        ],
+        "section": "__data",
+        "text": "etregress"
+      },
+      {
+        "address": "0x101dbaacd",
+        "references": [
+          {
+            "from": "0x101ddad30",
+            "function": null
+          }
+        ],
+        "section": "__data",
+        "text": "etregress"
+      },
+      {
+        "address": "0x101dbab0c",
+        "references": [
+          {
+            "from": "0x101ddad48",
+            "function": null
+          }
+        ],
+        "section": "__data",
+        "text": "etregress"
+      }
+    ],
+    "total": 211
+  },
+  "summary": "211 strings match \"regress\".",
+  "confidence": "observed",
+  "authority": "original-files",
+  "environment": {
+    "clean_room": false,
+    "engine": "builtin",
+    "engine_version": "0.6.1",
+    "host": "macos-aarch64"
+  },
+  "limitations": [
+    {
+      "code": "data_sections_only",
+      "message": "only strings stored in the file are searched (absence is not proof)"
+    }
+  ],
+  "coverage": {
+    "status": "partial",
+    "examined": 50,
+    "total": 211,
+    "next_offset": 50
+  },
+  "locations": [],
+  "links": []
+}

@@ -1,0 +1,76 @@
+{
+  "id": "ev_fb15e831caea0a800b81599641845988c2a38dd04f742fa6191da8857bec3ca1",
+  "subject": {
+    "kind": "mach-o",
+    "sha256": "9b870ae7cc2758941d29c50ea7186f956099e7a94ee9b766bbcf63966e2b33f7",
+    "name": "StataMP"
+  },
+  "operation": "native_strings_find",
+  "params": {
+    "case_sensitive": false,
+    "limit": 20,
+    "mode": "literal",
+    "offset": 0,
+    "pattern": "Logistic regression"
+  },
+  "result": {
+    "matches": [
+      {
+        "address": "0x10144202c",
+        "references": [
+          {
+            "from": "0x100788de2",
+            "function": "sub_100788d50"
+          }
+        ],
+        "section": "__cstring",
+        "text": "Multinomial logistic regression"
+      },
+      {
+        "address": "0x101445a9c",
+        "references": [
+          {
+            "from": "0x100819e0c",
+            "function": "sub_100819da0"
+          }
+        ],
+        "section": "__cstring",
+        "text": "Conditional (fixed-effects) logistic regression"
+      },
+      {
+        "address": "0x1014460a8",
+        "references": [
+          {
+            "from": "0x100844d88",
+            "function": "sub_100844b30"
+          }
+        ],
+        "section": "__cstring",
+        "text": "Logistic regression"
+      }
+    ],
+    "total": 3
+  },
+  "summary": "3 strings match \"Logistic regression\".",
+  "confidence": "observed",
+  "authority": "original-files",
+  "environment": {
+    "clean_room": false,
+    "engine": "builtin",
+    "engine_version": "0.6.1",
+    "host": "macos-aarch64"
+  },
+  "limitations": [
+    {
+      "code": "data_sections_only",
+      "message": "only strings stored in the file are searched (absence is not proof)"
+    }
+  ],
+  "coverage": {
+    "status": "complete",
+    "examined": 3,
+    "total": 3
+  },
+  "locations": [],
+  "links": []
+}

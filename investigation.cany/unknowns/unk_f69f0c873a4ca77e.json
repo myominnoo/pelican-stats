@@ -1,0 +1,18 @@
+{
+  "id": "unk_f69f0c873a4ca77e",
+  "revision": 2,
+  "question": "What externally visible rules must named-dataset frame change, copy, rename, and drop preserve in the original?",
+  "severity": "medium",
+  "domain": "datasets/frames",
+  "status": "resolved",
+  "probes": [
+    "Search the executable for exact frame command diagnostics and follow their function references",
+    "Inspect the installed frame ado/help files for command behavior"
+  ],
+  "evidence_for": [
+    "ev_58038554fa87843516596230b5f893386288a2225743123d06d4fce7776b172c",
+    "ev_40aa6a350c58efde5b056af427ca793cd493655b066915a16d2f803925d73918"
+  ],
+  "evidence_against": [],
+  "resolution": "The installed reference exposes no `frame change` command string, while the project plan explicitly defines named datasets as a newer Stata-16-style extension: one active dataset; change selects it; copy and rename preserve the original; drop refuses the active dataset. M4 therefore follows the owner-approved project rules rather than claiming behavior from this older reference binary."
+}

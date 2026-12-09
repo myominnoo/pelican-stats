@@ -1,0 +1,66 @@
+{
+  "id": "ev_d28ff4b2e2f5fd4bec7d56fbcb54baa917360193774b06c6244d04ad6ff1f951",
+  "subject": {
+    "kind": "mach-o",
+    "sha256": "9b6a0e6f3e25b07c043c8fcd92db803e9b6ae2dcc6906b93aaab2213f89c96d4",
+    "name": "stata-mp"
+  },
+  "operation": "native_function_pseudocode",
+  "params": {
+    "function": "sub_1004d6fa0"
+  },
+  "result": {
+    "calls": [],
+    "engine": "clean-room lifter",
+    "entry": "0x1004d6fa0",
+    "function": "sub_1004d6fa0",
+    "gotos": 0,
+    "inline_asm": 2,
+    "pseudo_code": "int64_t sub_1004d6fa0(int64_t rdi, int64_t rdx)\n{\n    r8 = rdx;\n    rcx = *(uint64_t*)(rdi + 0x2e28);\n    if (*(uint8_t*)(rdi + 0x2e84) == 0) {\n        rax = r8;\n        edx = 0;\n        __asm(\"div rcx\");\n        r9d = eax;\n    } else {\n        edx = r8d;\n        eax = edx;\n        edx &= 0x7ffff;\n        eax >>= 0x13;\n        rax = eax;\n        r9 = *(uint64_t*)(rdi + 0x2e78);\n        r10 = *(uint64_t*)(r9 + rax * 8);\n        r9d = *(uint16_t*)(r10 + rdx * 2);\n    }\n    rcx *= r9;\n    rsi = esi;\n    r8 -= rcx;\n    rax = *(uint64_t*)(rdi + 0x2da0);\n    rdx = *(uint64_t*)(rdi + 0x2e40);\n    r8d *= *(uint32_t*)(rdi + 0x2e30);\n    r10 = *(uint32_t*)(rax + rsi * 4 - 4);\n    r10 += *(uint64_t*)(rdx + r9 * 8);\n    rcx = *(uint64_t*)(r8 + r10);\n    stack_8 = rcx;\n    __asm(\"cvttsd2si rax, [rsp-8]\");\n    return rax;\n}\n",
+    "signature": "int64_t sub_1004d6fa0(int64_t rdi, int64_t rdx)",
+    "strings": [],
+    "structured": true
+  },
+  "summary": "Pseudo-C for sub_1004d6fa0 (32 lines).",
+  "confidence": "inferred",
+  "authority": "original-files",
+  "environment": {
+    "clean_room": false,
+    "engine": "builtin",
+    "engine_version": "0.6.1",
+    "host": "macos-aarch64"
+  },
+  "limitations": [
+    {
+      "code": "register_level",
+      "message": "variables are machine registers and stack slots; types are not recovered"
+    },
+    {
+      "code": "calling_convention_assumed",
+      "message": "call arguments follow the usual x86_64 convention and may be wrong for unusual functions"
+    },
+    {
+      "code": "conditions_from_flags",
+      "message": "branch conditions are rebuilt from the last compare and may be approximate"
+    },
+    {
+      "code": "inline_asm",
+      "message": "2 instructions have no C rule and are shown as __asm(...)"
+    },
+    {
+      "code": "deep_engine_unavailable",
+      "message": "Ghidra couldn't open this program (could not start Ghidra: this Ghidra has no decompiler program for this computer, which its public downloads leave out on macOS. Build it once by running `./gradlew buildNatives` in /Users/myominnoo/Library/Application Support/craft-anything/engines/ghidra/ghidra_12.1.4_PUBLIC/support/gradle). So this came from the built-in decompiler, which is less exact."
+    }
+  ],
+  "coverage": {
+    "status": "unknown"
+  },
+  "locations": [
+    {
+      "kind": "address",
+      "value": "0x1004d6fa0"
+    }
+  ],
+  "links": [],
+  "carries_target_content": true
+}

@@ -1,0 +1,86 @@
+{
+  "id": "ev_c57da758d8b0f9f2f12b69a4af7710f9bad58adc2c4612fc703a2c97ca65452f",
+  "subject": {
+    "kind": "mach-o",
+    "sha256": "9b6a0e6f3e25b07c043c8fcd92db803e9b6ae2dcc6906b93aaab2213f89c96d4",
+    "name": "stata-mp"
+  },
+  "operation": "native_strings_find",
+  "params": {
+    "case_sensitive": false,
+    "limit": 5,
+    "mode": "literal",
+    "offset": 0,
+    "pattern": "Smallest"
+  },
+  "result": {
+    "matches": [
+      {
+        "address": "0x10129513c",
+        "references": [
+          {
+            "from": "0x100883056",
+            "function": "sub_100882450"
+          }
+        ],
+        "section": "__cstring",
+        "text": "Smallest\n"
+      },
+      {
+        "address": "0x101312de0",
+        "references": [],
+        "section": "__const",
+        "text": "smallestdouble"
+      },
+      {
+        "address": "0x101abd8a7",
+        "references": [
+          {
+            "from": "0x1002cf4c2",
+            "function": "sub_1002cf4c0"
+          }
+        ],
+        "section": "__data",
+        "text": "smallestdouble()"
+      },
+      {
+        "address": "0x101ad85b1",
+        "references": [
+          {
+            "from": "0x1003e8c0a",
+            "function": "sub_1003e7640"
+          },
+          {
+            "from": "0x1007b5f68",
+            "function": "sub_1007b5bc0"
+          }
+        ],
+        "section": "__data",
+        "text": "smallestdouble"
+      }
+    ],
+    "total": 4
+  },
+  "summary": "4 strings match \"Smallest\".",
+  "confidence": "observed",
+  "authority": "original-files",
+  "environment": {
+    "clean_room": false,
+    "engine": "builtin",
+    "engine_version": "0.6.1",
+    "host": "macos-aarch64"
+  },
+  "limitations": [
+    {
+      "code": "data_sections_only",
+      "message": "only strings stored in the file are searched (absence is not proof)"
+    }
+  ],
+  "coverage": {
+    "status": "complete",
+    "examined": 4,
+    "total": 4
+  },
+  "locations": [],
+  "links": []
+}

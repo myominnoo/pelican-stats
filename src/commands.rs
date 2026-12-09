@@ -101,9 +101,11 @@ fn r_summarize(r: &mut crate::rbridge::Session, vars: &[String]) -> Result<Vec<S
 }
 
 /// Example studies shipped with the app (bench/data/make_*.R): name, labelled .dta, title.
-const EXAMPLES: [(&str, &[u8], &str); 2] = [
+const EXAMPLES: [(&str, &[u8], &str); 4] = [
     ("lowbwt", include_bytes!("../bench/data/lowbwt.dta"), "Low birth weight study (Hosmer & Lemeshow, 1986)"),
     ("infert", include_bytes!("../bench/data/infert.dta"), "Infertility after abortion, case-control (Trichopoulos, 1976)"),
+    ("auto", include_bytes!("../bench/data/auto.dta"), "Motor Trend car road tests, 1974 (R datasets::mtcars)"),
+    ("iris", include_bytes!("../bench/data/iris.dta"), "Iris flowers (Fisher, 1936; R datasets::iris)"),
 ];
 
 const RULE: &str = "─";
@@ -150,18 +152,21 @@ impl Interp {
         self.r.as_mut()
     }
 
+    /// Save the active app copy under its R frame name before another dataset replaces it.
+    fn r_store_active(&mut self) {
+        if self.frames.active.is_empty() { return; }
+        let name = self.frames.active.clone();
+        if let Some(r) = self.r_with_data() { let _ = r.frame_store(&name); }
+    }
+
     /// Open any file rio reads (C6) through R; the app gets a copy with the variable labels.
     /// None when R is not set up (then `.csv` still opens with the built-in reader).
-    fn r_load(&mut self, path: &std::path::Path) -> Option<Result<Dataset, String>> {
+    fn r_load(&mut self, path: &std::path::Path, name: &str) -> Option<Result<Dataset, String>> {
         let r = self.r_session()?;
         let res = (|| {
             r.import(path)?;
-            let tmp = std::env::temp_dir().join(format!("pelican-view-{}.csv", std::process::id()));
-            r.eval(&format!("utils::write.csv(as.data.frame(lapply(pelican_data, function(x) if (inherits(x, 'haven_labelled')) as.vector(x) else x)), '{}', row.names = FALSE, na = '')", tmp.display().to_string().replace('\\', "/")))?;
-            let mut ds = read_csv(tmp.to_str().unwrap_or_default())?;
-            for (name, label, _) in r.varinfo()? {
-                if let Some(v) = ds.vars.iter_mut().find(|v| v.name == name) { v.label = label; }
-            }
+            r.frame_store(name)?;
+            let mut ds = r.pull()?;
             ds.path = path.display().to_string();
             Ok(ds)
         })();
@@ -209,11 +214,17 @@ impl Interp {
             // M1: a new dataset in memory; the others stay. Example studies shipped with the app
             // (real data, labelled): `sysuse` = lowbwt, `sysuse infert`. Synthetic cars without R.
             let which = p.args.first().map(|a| a.to_lowercase()).unwrap_or_else(|| "lowbwt".into());
+            if which == "dir" {
+                for (name, _, title) in EXAMPLES.iter() { t(format!("  {:<10}{}", format!("{name}.dta"), title)); }
+                return Ok(());
+            }
             let Some(&(base, bytes, label)) = EXAMPLES.iter().find(|e| e.0 == which) else {
                 return Err(format!("example {which} not found; examples: {}", EXAMPLES.iter().map(|e| e.0).collect::<Vec<_>>().join(", ")));
             };
             let f = std::env::temp_dir().join(format!("pelican-{base}.dta"));
-            let loaded = std::fs::write(&f, bytes).ok().and_then(|_| self.r_load(&f));
+            self.r_store_active();
+            let next = self.frames.unique(base);
+            let loaded = std::fs::write(&f, bytes).ok().and_then(|_| self.r_load(&f, &next));
             let (ds, base) = match loaded {
                 Some(Ok(mut ds)) => { ds.path = format!("{base} (example)"); ds.label = label.into(); ds.changed = false; (ds, base) }
                 _ => { self.r_in_sync = false; (example_cars(), "cars") }
@@ -226,7 +237,9 @@ impl Interp {
             let path = path.trim_matches('"').to_string();
             if path.is_empty() { o.open_dialog = true; return Ok(()); }
             // C6: every type rio opens (.dta .sav .xlsx .csv .rds ...) through R; .csv also without R.
-            let ds = match self.r_load(std::path::Path::new(&path)) {
+            self.r_store_active();
+            let next = self.frames.unique(&crate::frames::name_from_path(&path));
+            let ds = match self.r_load(std::path::Path::new(&path), &next) {
                 Some(r) => { let mut d = r?; d.changed = false; d }
                 None if path.to_lowercase().ends_with(".csv") => { self.r_in_sync = false; read_csv(&path)? }
                 None => return Err("opening this file type needs R (Settings → Runtime); .csv opens without it".into()),
@@ -265,10 +278,21 @@ impl Interp {
                     }
                     t("  * active".into());
                 }
-                "change" | "ch" => { self.frames.change(&mut self.ds, arg(1)?)?; self.r_in_sync = false; t(format!("(dataset {} is now active)", self.frames.active)); }
-                "drop" => { self.frames.drop(arg(1)?)?; }
-                "rename" => { self.frames.rename(arg(1)?, arg(2)?)?; }
-                "copy" => { self.frames.copy(&self.ds, arg(1)?, arg(2)?)?; }
+                "change" | "ch" => {
+                    let name = arg(1)?;
+                    self.r_store_active();
+                    let pulled = self.r.as_mut().and_then(|r| r.frame_change(name).and_then(|_| r.pull()).ok());
+                    self.frames.change(&mut self.ds, name)?;
+                    if let Some(mut ds) = pulled {
+                        (ds.label, ds.path, ds.changed) = (self.ds.label.clone(), self.ds.path.clone(), self.ds.changed);
+                        self.ds = ds;
+                        self.r_in_sync = true;
+                    } else { self.r_in_sync = false; }
+                    t(format!("(dataset {} is now active)", self.frames.active));
+                }
+                "drop" => { let name = arg(1)?; self.frames.drop(name)?; if let Some(r) = self.r.as_mut() { r.frame_drop(name)?; } }
+                "rename" => { let (old, new) = (arg(1)?, arg(2)?); self.frames.rename(old, new)?; if let Some(r) = self.r.as_mut() { r.frame_rename(old, new)?; } }
+                "copy" => { let (from, to) = (arg(1)?, arg(2)?); self.frames.copy(&self.ds, from, to)?; if let Some(r) = self.r.as_mut() { r.frame_copy(from, to)?; } }
                 other => return Err(format!("frame {other}: unknown; use list, change, drop, rename or copy")),
             }
         } else if c == "clear" {
@@ -905,7 +929,8 @@ pub fn ols_line(pts: &[[f64; 2]]) -> Option<(f64, f64)> {
 }
 
 pub const HELP: &str = "Commands (abbreviations work, e.g. su, tab, reg):
-  sysuse [lowbwt|infert]    load an example study (real data); stays with the others
+  sysuse [lowbwt|infert|auto|iris]  load an example (auto = mtcars, iris); stays with the others
+  sysuse dir                list the example datasets
   frame list · frame change name · frame copy from to · frame rename old new · frame drop name
   use \"file.csv\" [, clear]  load a CSV file (use with no file opens a picker)
   save \"file.csv\" [, replace]   save the data as CSV
@@ -963,7 +988,11 @@ mod tests {
         assert_eq!((it.ds.nobs(), it.frames.active.as_str()), (248, "infert"));
         let names: Vec<&str> = it.frames.list(&it.ds).iter().map(|x| x.0).collect();
         assert_eq!(names, vec!["lowbwt", "infert"]);
-        assert!(it.run("sysuse nothere").lines.iter().any(|(_, l)| l.contains("examples: lowbwt, infert")));
-        assert!(o.lines.iter().any(|(_, l)| l.contains("2944.587") && l.contains("729.2143")), "{:?}", o.lines.iter().map(|x| &x.1).collect::<Vec<_>>());
+        assert!(it.run("sysuse nothere").lines.iter().any(|(_, l)| l.contains("examples: lowbwt, infert, auto, iris")));
+        assert!(it.run("sysuse dir").lines.iter().any(|(_, l)| l.contains("iris.dta")));
+        it.run("sysuse auto");
+        assert_eq!((it.ds.nobs(), it.frames.active.as_str()), (32, "auto"));
+        it.run("sysuse iris");
+        assert_eq!((it.ds.nobs(), it.frames.active.as_str()), (150, "iris"));        assert!(o.lines.iter().any(|(_, l)| l.contains("2944.587") && l.contains("729.2143")), "{:?}", o.lines.iter().map(|x| &x.1).collect::<Vec<_>>());
     }
 }

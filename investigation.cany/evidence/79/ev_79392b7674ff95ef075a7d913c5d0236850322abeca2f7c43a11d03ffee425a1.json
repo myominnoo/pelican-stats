@@ -1,0 +1,400 @@
+{
+  "id": "ev_79392b7674ff95ef075a7d913c5d0236850322abeca2f7c43a11d03ffee425a1",
+  "subject": {
+    "kind": "mach-o",
+    "sha256": "9b870ae7cc2758941d29c50ea7186f956099e7a94ee9b766bbcf63966e2b33f7",
+    "name": "StataMP"
+  },
+  "operation": "native_strings_find",
+  "params": {
+    "case_sensitive": false,
+    "limit": 20,
+    "mode": "literal",
+    "offset": 0,
+    "pattern": "degrees of freedom"
+  },
+  "result": {
+    "matches": [
+      {
+        "address": "0x101440be8",
+        "references": [
+          {
+            "from": "0x10072863e",
+            "function": "sub_100727f30"
+          },
+          {
+            "from": "0x100a93acb",
+            "function": "sub_100a93370"
+          }
+        ],
+        "section": "__cstring",
+        "text": "degrees of freedom\n"
+      },
+      {
+        "address": "0x101440c20",
+        "references": [
+          {
+            "from": "0x1007286f7",
+            "function": "sub_100727f30"
+          },
+          {
+            "from": "0x100a93b84",
+            "function": "sub_100a93370"
+          }
+        ],
+        "section": "__cstring",
+        "text": "insufficient residual degrees of freedom "
+      },
+      {
+        "address": "0x101440e38",
+        "references": [
+          {
+            "from": "0x100738a5d",
+            "function": "sub_100738850"
+          },
+          {
+            "from": "0x100aa1bbd",
+            "function": "sub_100aa19b0"
+          }
+        ],
+        "section": "__cstring",
+        "text": "insufficient denominator degrees of freedom\n"
+      },
+      {
+        "address": "0x101460d43",
+        "references": [
+          {
+            "from": "0x100c6fb13",
+            "function": "sub_100c6faf0"
+          },
+          {
+            "from": "0x100c6fc17",
+            "function": "sub_100c6fbf0"
+          },
+          {
+            "from": "0x100c6fcb7",
+            "function": "sub_100c6fc90"
+          },
+          {
+            "from": "0x100c6fd63",
+            "function": "sub_100c6fd40"
+          },
+          {
+            "from": "0x100c6fe27",
+            "function": "sub_100c6fe00"
+          },
+          {
+            "from": "0x100c70036",
+            "function": "__ZN5boost4math3cdfIdNS0_8policies6policyINS2_14default_policyES4_S4_S4_S4_S4_S4_S4_S4_S4_S4_S4_S4_EEEET_RKNS0_26non_central_t_distributionIS6_T0_EERKS6_"
+          },
+          {
+            "from": "0x100c70051",
+            "function": "__ZN5boost4math3cdfIdNS0_8policies6policyINS2_14default_policyES4_S4_S4_S4_S4_S4_S4_S4_S4_S4_S4_S4_EEEET_RKNS0_26non_central_t_distributionIS6_T0_EERKS6_"
+          },
+          {
+            "from": "0x100c70214",
+            "function": "__ZN5boost4math3cdfIdNS0_8policies6policyINS2_14default_policyES4_S4_S4_S4_S4_S4_S4_S4_S4_S4_S4_S4_EEEET_RKNS0_18complemented2_typeINS0_26non_central_t_distributionIS6_T0_EES6_EE"
+          },
+          {
+            "from": "0x100c707f5",
+            "function": "__ZN5boost4math6detail22non_central_t_quantileIdNS0_8policies6policyINS3_14default_policyES5_S5_S5_S5_S5_S5_S5_S5_S5_S5_S5_S5_EEEET_PKcS7_S7_S7_S7_RKT0_"
+          },
+          {
+            "from": "0x100c70844",
+            "function": "__ZN5boost4math6detail22non_central_t_quantileIdNS0_8policies6policyINS3_14default_policyES5_S5_S5_S5_S5_S5_S5_S5_S5_S5_S5_S5_EEEET_PKcS7_S7_S7_S7_RKT0_"
+          },
+          {
+            "from": "0x100c70d74",
+            "function": "__ZN5boost4math6detail17non_central_t_cdfIdNS0_8policies6policyINS3_13promote_floatILb0EEENS3_14default_policyES7_S7_S7_S7_S7_S7_S7_S7_S7_S7_S7_EEEET_S9_S9_S9_bRKT0_"
+          },
+          {
+            "from": "0x100c72044",
+            "function": "__ZN5boost4math3cdfIdNS0_8policies6policyINS2_13promote_floatILb0EEENS2_14default_policyES6_S6_S6_S6_S6_S6_S6_S6_S6_S6_S6_EEEET_RKNS0_18complemented2_typeINS0_26non_central_t_distributionIS8_T0_EES8_EE"
+          },
+          {
+            "from": "0x100c721f6",
+            "function": "__ZN5boost4math3cdfIdNS0_8policies6policyINS2_13promote_floatILb0EEENS2_14default_policyES6_S6_S6_S6_S6_S6_S6_S6_S6_S6_S6_EEEET_RKNS0_26non_central_t_distributionIS8_T0_EERKS8_"
+          },
+          {
+            "from": "0x100c72211",
+            "function": "__ZN5boost4math3cdfIdNS0_8policies6policyINS2_13promote_floatILb0EEENS2_14default_policyES6_S6_S6_S6_S6_S6_S6_S6_S6_S6_S6_EEEET_RKNS0_26non_central_t_distributionIS8_T0_EERKS8_"
+          },
+          {
+            "from": "0x100c72416",
+            "function": "__ZN5boost4math3cdfIdNS0_8policies6policyINS2_13promote_floatILb0EEENS2_14default_policyES6_S6_S6_S6_S6_S6_S6_S6_S6_S6_S6_EEEET_RKNS0_23students_t_distributionIS8_T0_EERKS8_"
+          },
+          {
+            "from": "0x100c745f4",
+            "function": "__ZN5boost4math6detail17non_central_t_cdfIdNS0_8policies6policyINS3_14default_policyES5_S5_S5_S5_S5_S5_S5_S5_S5_S5_S5_S5_EEEET_S7_S7_S7_bRKT0_"
+          },
+          {
+            "from": "0x100c747e6",
+            "function": "__ZN5boost4math3cdfIdNS0_8policies6policyINS2_14default_policyES4_S4_S4_S4_S4_S4_S4_S4_S4_S4_S4_S4_EEEET_RKNS0_23students_t_distributionIS6_T0_EERKS6_"
+          },
+          {
+            "from": "0x100c7a40d",
+            "function": "__ZN5boost4math6detail17non_central_t_pdfIdNS0_8policies6policyINS3_14default_policyES5_S5_S5_S5_S5_S5_S5_S5_S5_S5_S5_S5_EEEET_S7_S7_S7_RKT0_"
+          },
+          {
+            "from": "0x100c7a5be",
+            "function": "__ZN5boost4math3pdfIdNS0_8policies6policyINS2_14default_policyES4_S4_S4_S4_S4_S4_S4_S4_S4_S4_S4_S4_EEEET_RKNS0_23students_t_distributionIS6_T0_EERKS6_"
+          },
+          {
+            "from": "0x100c7aff2",
+            "function": "sub_100c7afd0"
+          },
+          {
+            "from": "0x100c7b063",
+            "function": "sub_100c7b040"
+          },
+          {
+            "from": "0x100c807b9",
+            "function": "sub_100c80780"
+          },
+          {
+            "from": "0x100c80879",
+            "function": "sub_100c80840"
+          },
+          {
+            "from": "0x100c80939",
+            "function": "sub_100c80900"
+          },
+          {
+            "from": "0x100c80a0a",
+            "function": "sub_100c809d0"
+          },
+          {
+            "from": "0x100c80aea",
+            "function": "sub_100c80ab0"
+          },
+          {
+            "from": "0x100c80f12",
+            "function": "__ZN5boost4math3cdfIdNS0_8policies6policyINS2_14default_policyES4_S4_S4_S4_S4_S4_S4_S4_S4_S4_S4_S4_EEEET_RKNS0_36non_central_chi_squared_distributionIS6_T0_EERKS6_"
+          },
+          {
+            "from": "0x100c8113f",
+            "function": "__ZN5boost4math3cdfIdNS0_8policies6policyINS2_14default_policyES4_S4_S4_S4_S4_S4_S4_S4_S4_S4_S4_S4_EEEET_RKNS0_18complemented2_typeINS0_36non_central_chi_squared_distributionIS6_T0_EES6_EE"
+          },
+          {
+            "from": "0x100c81606",
+            "function": "__ZN5boost4math6detail21non_centrality_finderIdNS0_8policies6policyINS3_13promote_floatILb0EEENS3_14default_policyES7_S7_S7_S7_S7_S7_S7_S7_S7_S7_S7_EEEclERKd"
+          },
+          {
+            "from": "0x100c82b2f",
+            "function": "__ZN5boost4math3cdfIdNS0_8policies6policyINS2_13promote_floatILb0EEENS2_14default_policyES6_S6_S6_S6_S6_S6_S6_S6_S6_S6_S6_EEEET_RKNS0_18complemented2_typeINS0_36non_central_chi_squared_distributionIS8_T0_EES8_EE"
+          },
+          {
+            "from": "0x100c82d62",
+            "function": "__ZN5boost4math3cdfIdNS0_8policies6policyINS2_13promote_floatILb0EEENS2_14default_policyES6_S6_S6_S6_S6_S6_S6_S6_S6_S6_S6_EEEET_RKNS0_36non_central_chi_squared_distributionIS8_T0_EERKS8_"
+          },
+          {
+            "from": "0x100c838d9",
+            "function": "__ZN5boost4math6detail13nccs_quantileIdNS0_8policies6policyINS3_14default_policyES5_S5_S5_S5_S5_S5_S5_S5_S5_S5_S5_S5_EEEET_RKNS0_36non_central_chi_squared_distributionIS7_T0_EERKS7_b"
+          }
+        ],
+        "section": "__cstring",
+        "text": "Degrees of freedom argument is %1%, but must be > 0 !"
+      },
+      {
+        "address": "0x101da4eb1",
+        "references": [
+          {
+            "from": "0x101da8a28",
+            "function": null
+          }
+        ],
+        "section": "__data",
+        "text": "the probability density of the chi-squared distribution with df degrees of freedom; 0 if x < 0 chi2den(df,x) = helpgammaden(df/2,2,0,x)"
+      },
+      {
+        "address": "0x101da4f4b",
+        "references": [
+          {
+            "from": "0x101da8a40",
+            "function": null
+          }
+        ],
+        "section": "__data",
+        "text": "the cumulative chi-squared distribution with df degrees of freedom; 0 if x < 0"
+      },
+      {
+        "address": "0x101da4fb4",
+        "references": [
+          {
+            "from": "0x101da8a58",
+            "function": null
+          }
+        ],
+        "section": "__data",
+        "text": "the reverse cumulative (upper tail or survivor) chi-squared distribution with df degrees of freedom; 1 if x < 0"
+      },
+      {
+        "address": "0x101da5422",
+        "references": [
+          {
+            "from": "0x101da8b30",
+            "function": null
+          }
+        ],
+        "section": "__data",
+        "text": "the cumulative multiple range distribution  that is used in Dunnett's multiple-comparison method with k  ranges and df degrees of freedom; 0 if x < 0"
+      },
+      {
+        "address": "0x101da54e0",
+        "references": [
+          {
+            "from": "0x101da8b48",
+            "function": null
+          }
+        ],
+        "section": "__data",
+        "text": "the inverse cumulative multiple range distribution  that is used in Dunnett's multiple-comparison method with k  ranges and df degrees of freedom"
+      },
+      {
+        "address": "0x101da57f7",
+        "references": [
+          {
+            "from": "0x101da8bd8",
+            "function": null
+          }
+        ],
+        "section": "__data",
+        "text": "the probability density function for the F distribution with df1 numerator and df2 denominator degrees of freedom; 0 if f < 0"
+      },
+      {
+        "address": "0x101da5886",
+        "references": [
+          {
+            "from": "0x101da8bf0",
+            "function": null
+          }
+        ],
+        "section": "__data",
+        "text": "the cumulative F distribution with df1 numerator and df2 denominator degrees of freedom; 0 if f < 0"
+      },
+      {
+        "address": "0x101da5903",
+        "references": [
+          {
+            "from": "0x101da8c08",
+            "function": null
+          }
+        ],
+        "section": "__data",
+        "text": "the reverse cumulative (upper tail or survivor) F distribution with df1 numerator and df2 denominator degrees of freedom; 1 if f < 0"
+      },
+      {
+        "address": "0x101da5aad",
+        "references": [
+          {
+            "from": "0x101da8c50",
+            "function": null
+          }
+        ],
+        "section": "__data",
+        "text": "the probability density function of the noncentral F density with df1 numerator and df2 denominator degrees of freedom and noncentrality parameter np; 0 if f < 0"
+      },
+      {
+        "address": "0x101da5b65",
+        "references": [
+          {
+            "from": "0x101da8c68",
+            "function": null
+          }
+        ],
+        "section": "__data",
+        "text": "the cumulative noncentral F distribution with df1 numerator and df2 denominator degrees of freedom and noncentrality parameter np; 0 if f < 0"
+      },
+      {
+        "address": "0x101da5c11",
+        "references": [
+          {
+            "from": "0x101da8c80",
+            "function": null
+          }
+        ],
+        "section": "__data",
+        "text": "the reverse cumulative (upper tail or survivor) noncentral F distribution with df1 numerator and df2 denominator degrees of freedom and noncentrality parameter np; 1 if f < 0"
+      },
+      {
+        "address": "0x101da7619",
+        "references": [
+          {
+            "from": "0x101da9190",
+            "function": null
+          }
+        ],
+        "section": "__data",
+        "text": "the cumulative Student's t distribution with df degrees of freedom"
+      },
+      {
+        "address": "0x101da7916",
+        "references": [
+          {
+            "from": "0x101da9220",
+            "function": null
+          }
+        ],
+        "section": "__data",
+        "text": "the probability density function of the noncentral Student's t distribution with df degrees of freedom and noncentrality parameter np"
+      },
+      {
+        "address": "0x101da79ad",
+        "references": [
+          {
+            "from": "0x101da9238",
+            "function": null
+          }
+        ],
+        "section": "__data",
+        "text": "the cumulative noncentral Student's t distribution with df degrees of freedom and noncentrality parameter np"
+      },
+      {
+        "address": "0x101da7a33",
+        "references": [
+          {
+            "from": "0x101da9250",
+            "function": null
+          }
+        ],
+        "section": "__data",
+        "text": "the reverse cumulative (upper tail or survivor) noncentral Student's t distribution with df degrees of freedom and noncentrality parameter np"
+      },
+      {
+        "address": "0x101da7b6c",
+        "references": [
+          {
+            "from": "0x101da9280",
+            "function": null
+          }
+        ],
+        "section": "__data",
+        "text": "the cumulative Tukey's Studentized range distribution with k ranges and df degrees of freedom; 0 if x < 0"
+      }
+    ],
+    "total": 336
+  },
+  "summary": "336 strings match \"degrees of freedom\".",
+  "confidence": "observed",
+  "authority": "original-files",
+  "environment": {
+    "clean_room": false,
+    "engine": "builtin",
+    "engine_version": "0.6.1",
+    "host": "macos-aarch64"
+  },
+  "limitations": [
+    {
+      "code": "data_sections_only",
+      "message": "only strings stored in the file are searched (absence is not proof)"
+    }
+  ],
+  "coverage": {
+    "status": "partial",
+    "examined": 20,
+    "total": 336,
+    "next_offset": 20
+  },
+  "locations": [],
+  "links": []
+}

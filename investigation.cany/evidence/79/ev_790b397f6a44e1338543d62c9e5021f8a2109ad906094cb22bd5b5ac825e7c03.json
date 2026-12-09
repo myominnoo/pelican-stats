@@ -1,0 +1,83 @@
+{
+  "id": "ev_790b397f6a44e1338543d62c9e5021f8a2109ad906094cb22bd5b5ac825e7c03",
+  "subject": {
+    "kind": "mach-o",
+    "sha256": "9b870ae7cc2758941d29c50ea7186f956099e7a94ee9b766bbcf63966e2b33f7",
+    "name": "StataMP"
+  },
+  "operation": "native_function_pseudocode",
+  "params": {
+    "function": "sub_100653bd0"
+  },
+  "result": {
+    "calls": [
+      "___sprintf_chk@stub",
+      "_free@stub",
+      "sub_1005fc430",
+      "sub_100654cb0",
+      "sub_1006561b0",
+      "sub_1008a74f0",
+      "sub_1008fb5a0",
+      "sub_1008fb660"
+    ],
+    "engine": "clean-room lifter",
+    "entry": "0x100653bd0",
+    "function": "sub_100653bd0",
+    "gotos": 9,
+    "inline_asm": 17,
+    "pseudo_code": "int64_t sub_100653bd0(int64_t rdi, int64_t rsi, int64_t rcx)\n{\n    r13 = rcx;\n    r12 = rdi;\n    if (r13 != 0) {\n        *(uint8_t*)(r13) = 0;\n    }\n    if (esi >= *(uint32_t*)(r12 + 0x80)) {\n        eax = 0;\n        rsp = &var_28;\n        return rax;\n    } else {\n        rsi = esi;\n        rbx = *(uint64_t*)(r12 + 0x78);\n        rax = &data_101e82230;\n        rbx = *(uint64_t*)(rbx + rsi * 8);\n        __asm(\"movsd xmm1, [rax]\");\n        r8 = *(uint64_t*)(rbx);\n        eax = *(uint32_t*)(r8);\n        if (eax == 1) {\nlabel_100653c1f:\n            rax = *(uint64_t*)(r8 + 8);\n            rsi = *(uint32_t*)(rbx + 8);\n            rcx = *(uint64_t*)(rax + 0x18);\n            __asm(\"movsd xmm1, [rcx+rsi*8]\");\n        } else {\n            if (eax == 3) {\n                goto label_100653c1f;\n            }\n        }\n        if (*(uint8_t*)(r12 + 0x39) != 0) {\nlabel_100653c5a:\n            if (dl == 0) {\nlabel_100653d29:\n                eax = *(uint32_t*)(r8);\n                if (eax == 0) {\n                    *(uint8_t*)(r8 + 4) = 1;\n                } else {\n                    if (eax == 1) {\nlabel_100653d3a:\n                        rax = *(uint64_t*)(r8 + 8);\n                        rdx = *(uint32_t*)(rbx + 8);\n                        rcx = *(uint64_t*)(rax + 0x20);\n                        *(uint8_t*)(rdx + rcx) = 1;\n                    } else {\n                        if (eax == 3) {\n                            goto label_100653d3a;\n                        }\n                    }\n                }\n                if (*(uint8_t*)(rbx + 12) != 0) {\n                    __asm(\"xorps xmm0, xmm0\");\n                    __asm(\"ucomisd xmm1, xmm0\");\n                    if (/* Parity after ucomisd */ flags) {\nlabel_100653d71:\n                        if (*(uint8_t*)(r12 + 0x39) != 0) {\nlabel_100653d79:\n                            if (r13 != 0) {\nlabel_100653d7e:\n                                *(uint8_t*)(r13) = 1;\n                            }\n                        }\n                    } else {\n                        if (/* Eq */ flags) {\n                            goto label_100653d79;\n                        } else {\n                            goto label_100653d71;\n                        }\n                    }\n                } else {\n                    *(uint32_t*)(r12 + 0x84)++;\n                    if (r13 != 0) {\n                        goto label_100653d7e;\n                    } else {\n                    }\n                }\n                *(uint8_t*)(rbx + 12) = 1;\n                eax = 0;\n                rsp = &var_28;\n                return rax;\n            } else {\n                r15 = &data_101e80a90;\n                __asm(\"movsd [rbp-0x30], xmm1\");\n                rax = sub_1008a74f0(*(uint32_t*)(r15));\n                __asm(\"movsd xmm1, [rbp-0x30]\");\n                r14 = rax;\n                if (r14 == 0) {\n                    rsp = &var_28;\n                    return sub_1005fc430(0x3b6); /* tail call */\n                } else {\n                    *(uint8_t*)(r14) = 0;\n                    __asm(\"movsd [rbp-0x30], xmm1\");\n                    rax = sub_100654cb0(rbx, r14, *(uint32_t*)(r15), 0, 0);\n                    __asm(\"movsd xmm1, [rbp-0x30]\");\n                    r15d = eax;\n                    if (r15d == 0) {\n                        __asm(\"xorps xmm0, xmm0\");\n                        __asm(\"ucomisd xmm1, xmm0\");\n                        if (/* Parity after ucomisd */ flags) {\nlabel_100653cbf:\n                            rdx = &data_1026d6b24;\n                            __asm(\"movsd [rbp-0x30], xmm1\");\n                            *(uint8_t*)(rdx) = 1;\n                            sub_1008fb660(\"{p 0 6 2}\");\n                            eax = 0;\n                            ___sprintf_chk@stub(&data_1026d8170, 0, 0x14b4, \"note: %s omitted because of collinearity\", r14);\n                            sub_1008fb5a0();\n                            sub_1008fb660(\"{p_end}\\n\");\n                        } else {\n                            if (/* Eq */ flags) {\n                                __asm(\"movsd [rbp-0x30], xmm1\");\n                                sub_1006561b0(r14);\n                            } else {\n                                goto label_100653cbf;\n                            }\n                        }\n                        __asm(\"movsd xmm1, [rbp-0x30]\");\n                    }\n                    __asm(\"movsd [rbp-0x30], xmm1\");\n                    _free@stub(r14);\n                    __asm(\"movsd xmm1, [rbp-0x30]\");\n                    if (r15d != 0) {\n                        eax = r15d;\n                        rsp = &var_28;\n                        return rax;\n                    } else {\n                        r8 = *(uint64_t*)(rbx);\n                        goto label_100653d29;\n                    }\n                }\n            }\n        } else {\n            if (*(uint8_t*)(rbx + 12) == 0) {\n                goto label_100653c5a;\n            } else {\n                __asm(\"xorps xmm0, xmm0\");\n                __asm(\"ucomisd xmm1, xmm0\");\n                if (/* Parity after ucomisd */ flags) {\n                    eax = 0;\n                    rsp = &var_28;\n                    return rax;\n                } else {\n                    if (/* Eq */ flags) {\n                        goto label_100653c5a;\n                    } else {\n                        eax = 0;\n                        rsp = &var_28;\n                        return rax;\n                    }\n                }\n            }\n        }\n    }\n}\n",
+    "signature": "int64_t sub_100653bd0(int64_t rdi, int64_t rsi, int64_t rcx)",
+    "strings": [
+      "{p 0 6 2}",
+      "note: %s omitted because of collinearity",
+      "{p_end}\n"
+    ],
+    "structured": false
+  },
+  "summary": "Pseudo-C for sub_100653bd0 (154 lines, partly unstructured).",
+  "confidence": "inferred",
+  "authority": "original-files",
+  "environment": {
+    "clean_room": false,
+    "engine": "builtin",
+    "engine_version": "0.6.1",
+    "host": "macos-aarch64"
+  },
+  "limitations": [
+    {
+      "code": "register_level",
+      "message": "variables are machine registers and stack slots; types are not recovered"
+    },
+    {
+      "code": "calling_convention_assumed",
+      "message": "call arguments follow the usual x86_64 convention and may be wrong for unusual functions"
+    },
+    {
+      "code": "conditions_from_flags",
+      "message": "branch conditions are rebuilt from the last compare and may be approximate"
+    },
+    {
+      "code": "unstructured_flow",
+      "message": "9 gotos remain where the control flow isn't a simple if/loop"
+    },
+    {
+      "code": "inline_asm",
+      "message": "17 instructions have no C rule and are shown as __asm(...)"
+    },
+    {
+      "code": "deep_engine_unavailable",
+      "message": "Ghidra couldn't open this program (could not start Ghidra: this Ghidra has no decompiler program for this computer, which its public downloads leave out on macOS. Build it once by running `./gradlew buildNatives` in /Users/myominnoo/Library/Application Support/craft-anything/engines/ghidra/ghidra_12.1.4_PUBLIC/support/gradle). So this came from the built-in decompiler, which is less exact."
+    }
+  ],
+  "coverage": {
+    "status": "unknown"
+  },
+  "locations": [
+    {
+      "kind": "address",
+      "value": "0x100653bd0"
+    }
+  ],
+  "links": [],
+  "carries_target_content": true
+}

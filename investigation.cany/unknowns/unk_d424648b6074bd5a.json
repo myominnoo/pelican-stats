@@ -1,0 +1,14 @@
+{
+  "id": "unk_d424648b6074bd5a",
+  "revision": 2,
+  "question": "Is there a public R source for the same 74-row, 12-variable automobile dataset that Stata ships as auto.dta, without copying the installed vendor file?",
+  "severity": "medium",
+  "domain": "example data",
+  "status": "resolved",
+  "probes": [
+    "In the later dataset task, obtain causaldata::auto from the pinned public package source, retain the MIT notice and provenance, then compare all 74 rows, 12 fields, labels and summary statistics against published documentation."
+  ],
+  "evidence_for": [],
+  "evidence_against": [],
+  "resolution": "Yes. CRAN package causaldata 0.1.4 includes `auto`, documented as the 74-row, 12-variable automobile data from Stata with matching field names and original Chambers et al. provenance. The package is MIT-licensed. This is a suitable clean public source, but replacing the existing mtcars-based example belongs in a separate task after D4."
+}

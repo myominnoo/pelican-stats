@@ -1,0 +1,45 @@
+{
+  "id": "ev_c1ed5b42c05d5b943702d7dfaa12f2d65550d9555710391fc043e452304c3d18",
+  "subject": {
+    "kind": "mach-o",
+    "sha256": "9b870ae7cc2758941d29c50ea7186f956099e7a94ee9b766bbcf63966e2b33f7",
+    "name": "StataMP"
+  },
+  "operation": "native_function_pseudocode",
+  "params": {
+    "function": "0x100946ec0"
+  },
+  "result": {
+    "engine": "ghidra",
+    "entry": "0x100946ec0",
+    "function": "FUN_100946ec0",
+    "pseudo_code": "\nvoid FUN_100946ec0(char param_1,undefined8 param_2,int param_3,int param_4)\n\n{\n  char *pcVar1;\n  int iVar2;\n  long lVar3;\n  double dVar4;\n  double local_48;\n  \n  lVar3 = 4;\n  if (param_1 != '\\0') {\n    lVar3 = 6;\n  }\n  iVar2 = (param_3 + -1) * (param_4 + -1);\n  FUN_100946ff0(param_1);\n  dVar4 = DAT_1026d8140;\n  if (local_48 < DAT_1026d8140) {\n    (&DAT_1026e3c00)[lVar3] = local_48;\n    dVar4 = (double)FUN_1006607f0(local_48,(double)iVar2);\n    if (DAT_1026d8140 <= dVar4) {\n      dVar4 = DAT_1025e55c0;\n    }\n  }\n  else {\n    (&DAT_1026e3c00)[lVar3] = local_48;\n  }\n  pcVar1 = \"chi2\";\n  if (param_1 != '\\0') {\n    pcVar1 = \"chi2_lr\";\n  }\n  (&DAT_1026e3c08)[lVar3] = dVar4;\n  FUN_100886bb0(local_48,pcVar1,0xffffffff);\n  pcVar1 = \"p\";\n  if (param_1 != '\\0') {\n    pcVar1 = \"p_lr\";\n  }\n  FUN_100886bb0(dVar4,pcVar1,0xffffffff);\n  pcVar1 = \"Pearson chi2\";\n  if (param_1 != '\\0') {\n    pcVar1 = \"likelihood-ratio chi2\";\n  }\n  FUN_100946c70(local_48,dVar4,pcVar1,0,iVar2,1);\n  return;\n}\n\n",
+    "signature": "void FUN_100946ec0(char param_1,undefined8 param_2,int param_3,int param_4);"
+  },
+  "summary": "Pseudo-C for FUN_100946ec0 from the Deep engine (46 lines).",
+  "confidence": "derived",
+  "authority": "original-files",
+  "environment": {
+    "clean_room": false,
+    "engine": "ghidra",
+    "engine_version": "12.1.4",
+    "host": "macos-aarch64"
+  },
+  "limitations": [
+    {
+      "code": "deep_engine",
+      "message": "the pseudo-C comes from the external Deep engine (Ghidra), not the original source"
+    }
+  ],
+  "coverage": {
+    "status": "unknown"
+  },
+  "locations": [
+    {
+      "kind": "address",
+      "value": "0x100946ec0"
+    }
+  ],
+  "links": [],
+  "carries_target_content": true
+}

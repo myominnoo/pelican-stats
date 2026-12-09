@@ -1,0 +1,54 @@
+{
+  "id": "ev_d46104fe8664d18864acacf5525e174e8d2bb19f14cd243569a83bc638bc3279",
+  "subject": {
+    "kind": "text",
+    "sha256": "a95c958ed0b81f4ecb0c6a8faac1413de2c57f9c1cd1d033cc4843d0ed748578",
+    "name": "optimize_11.sthlp"
+  },
+  "operation": "core_text_read",
+  "params": {
+    "limit": 28,
+    "offset": 1665,
+    "path": "/Applications/Stata/ado/base/o/optimize_11.sthlp"
+  },
+  "result": {
+    "cut_lines": [],
+    "encoding": "utf8",
+    "file_size": 82181,
+    "lines": 28,
+    "more": true,
+    "offset": 1665,
+    "path": "/Applications/Stata/ado/base/o/optimize_11.sthlp",
+    "replaced_sequences": 0,
+    "text": "{marker i_maxiter}{...}\n{title:optimize_init_conv_maxiter()}\n\n{p 8 25 2}\n{it:void}{bind:      }\n{cmd:optimize_init_conv_maxiter(}{it:S}{cmd:,} {it:real scalar max}{cmd:)}\n\n{p 8 25 2}\n{it:real scalar}\n{cmd:optimize_init_conv_maxiter(}{it:S}{cmd:)}\n\n{p 4 4 2}\n{cmd:optimize_init_conv_maxiter(}{it:S}{cmd:,} {it:max}{cmd:)}\nsets the maximum number of iterations to be performed before\n{cmd:optimization()} is stopped; results are posted to\n{cmd:optimize_result_}{it:*}{cmd:()} just as if convergence were achieved, but\n{cmd:optimize_result_converged()} is set to 0.  The default {it:max} if not\nset is {cmd:c(maxiter)}, which is probably 16,000; type {cmd:creturn}\n{cmd:list} in Stata to determine the current default value.\n\n{p 4 4 2}\n{cmd:optimize_init_conv_maxiter(}{it:S}{cmd:)} \nreturns the {it:max} currently set.\n\n\n{marker i_warning}{...}\n{title:optimize_init_conv_warning()}\n\n",
+    "total_lines": 2685
+  },
+  "summary": "optimize_11.sthlp: lines 1666–1693 of 2685 (UTF-8).",
+  "confidence": "observed",
+  "authority": "original-files",
+  "environment": {
+    "clean_room": false,
+    "engine": "builtin",
+    "engine_version": "0.6.1",
+    "host": "macos-aarch64"
+  },
+  "limitations": [
+    {
+      "code": "text_as_stored",
+      "message": "The file is read as text as it is stored: nothing is run, rendered or formatted, and text a program builds or downloads while it runs isn't here."
+    }
+  ],
+  "coverage": {
+    "status": "partial",
+    "examined": 28,
+    "total": 2685,
+    "next_offset": 1693
+  },
+  "locations": [
+    {
+      "kind": "path",
+      "value": "/Applications/Stata/ado/base/o/optimize_11.sthlp"
+    }
+  ],
+  "links": []
+}

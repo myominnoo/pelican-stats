@@ -1,0 +1,57 @@
+{
+  "version": 1,
+  "procedures": [
+    {
+      "id": "summarize",
+      "title": "Summary statistics",
+      "stata_command": "summarize {variables}",
+      "r_function": "pelican_summarize",
+      "arguments": [
+        { "name": "variables", "type": "variable_list", "required": false }
+      ],
+      "checks": [
+        { "type": "numeric", "argument": "variables" }
+      ],
+      "output_type": "table",
+      "example_prompts": ["Summarize every numeric variable", "Show summary statistics for mpg and weight"],
+      "version": "1.0.0"
+    },
+    {
+      "id": "tabulate",
+      "title": "Frequency table",
+      "stata_command": "tabulate {row} {column}, {options}",
+      "r_function": "pelican_tabulate",
+      "arguments": [
+        { "name": "row", "type": "variable", "required": true },
+        { "name": "column", "type": "variable", "required": false },
+        { "name": "chi2", "type": "boolean", "required": false }
+      ],
+      "checks": [
+        { "type": "categorical", "argument": "row" },
+        { "type": "categorical", "argument": "column" }
+      ],
+      "output_type": "table",
+      "example_prompts": ["Count observations by foreign", "Cross-tabulate foreign and rep78 with a chi-square test"],
+      "version": "1.0.0"
+    },
+    {
+      "id": "regress",
+      "title": "Linear regression",
+      "stata_command": "regress {outcome} {predictors}, {options}",
+      "r_function": "pelican_regress",
+      "arguments": [
+        { "name": "outcome", "type": "variable", "required": true },
+        { "name": "predictors", "type": "variable_list", "required": true },
+        { "name": "noconstant", "type": "boolean", "required": false }
+      ],
+      "checks": [
+        { "type": "numeric", "argument": "outcome" },
+        { "type": "numeric", "argument": "predictors" },
+        { "type": "enough_observations" }
+      ],
+      "output_type": "model",
+      "example_prompts": ["Regress price on mpg and weight", "Fit a linear model for birth weight using age and smoking"],
+      "version": "1.0.0"
+    }
+  ]
+}

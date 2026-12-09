@@ -1,0 +1,45 @@
+{
+  "id": "ev_99adfdd24f742bb4b4f247204564c707adbebf509a5343fff59934d77a1c972d",
+  "subject": {
+    "kind": "mach-o",
+    "sha256": "9b870ae7cc2758941d29c50ea7186f956099e7a94ee9b766bbcf63966e2b33f7",
+    "name": "StataMP"
+  },
+  "operation": "native_function_pseudocode",
+  "params": {
+    "function": "0x100946ff0"
+  },
+  "result": {
+    "engine": "ghidra",
+    "entry": "0x100946ff0",
+    "function": "FUN_100946ff0",
+    "pseudo_code": "\nvoid FUN_100946ff0(char param_1,long param_2,int param_3,int param_4,double *param_5)\n\n{\n  long lVar1;\n  double dVar2;\n  double dVar3;\n  int iVar4;\n  int iVar5;\n  long lVar6;\n  long lVar7;\n  long lVar8;\n  double dVar9;\n  double dVar10;\n  double dVar11;\n  \n  dVar10 = DAT_1025e55c0;\n  lVar7 = (long)param_4;\n  iVar5 = 0;\n  dVar2 = *(double *)(param_2 + (param_3 * 0x51 + lVar7) * 8);\n  iVar4 = 0;\n  if (0 < param_3) {\n    *param_5 = DAT_1026d8140;\n    lVar1 = param_2 + lVar7 * 8;\n    do {\n      while (lVar8 = 0, 0 < lVar7) {\n        lVar6 = (long)iVar5;\n        dVar9 = *(double *)(lVar1 + lVar6 * 8);\n        do {\n          while( true ) {\n            dVar11 = (dVar9 * *(double *)(param_2 + (long)(param_3 * 0x51) * 8 + lVar8 * 8)) / dVar2\n            ;\n            dVar3 = *(double *)(param_2 + lVar6 * 8 + lVar8 * 8);\n            if (param_1 == '\\0') break;\n            if ((dVar3 != DAT_1025e55c0) || (NAN(dVar3) || NAN(DAT_1025e55c0))) {\n              dVar9 = (double)FUN_100921a10(dVar3 / dVar11);\n              if (DAT_1026d8140 <= dVar9) {\n                return;\n              }\n              lVar8 = lVar8 + 1;\n              dVar10 = dVar10 + dVar3 * dVar9;\n              if (lVar7 <= lVar8) goto LAB_10094713b;\n              dVar9 = *(double *)(lVar1 + lVar6 * 8);\n            }\n            else {\n              lVar8 = lVar8 + 1;\n              dVar10 = dVar10 + DAT_1025e55c0;\n              if (lVar7 <= lVar8) goto LAB_10094713b;\n            }\n          }\n          lVar8 = lVar8 + 1;\n          dVar10 = dVar10 + ((dVar3 - dVar11) * (dVar3 - dVar11)) / dVar11;\n        } while (lVar8 < lVar7);\nLAB_10094713b:\n        iVar4 = iVar4 + 1;\n        iVar5 = iVar5 + 0x51;\n        if (param_3 <= iVar4) goto LAB_100947176;\n      }\n      iVar4 = iVar4 + 1;\n      iVar5 = iVar5 + 0x51;\n    } while (iVar4 < param_3);\n  }\nLAB_100947176:\n  if (param_1 != '\\0') {\n    dVar10 = dVar10 * DAT_101e82238;\n  }\n  *param_5 = dVar10;\n  return;\n}\n\n",
+    "signature": "void FUN_100946ff0(char param_1,long param_2,int param_3,int param_4,double *param_5);"
+  },
+  "summary": "Pseudo-C for FUN_100946ff0 from the Deep engine (70 lines).",
+  "confidence": "derived",
+  "authority": "original-files",
+  "environment": {
+    "clean_room": false,
+    "engine": "ghidra",
+    "engine_version": "12.1.4",
+    "host": "macos-aarch64"
+  },
+  "limitations": [
+    {
+      "code": "deep_engine",
+      "message": "the pseudo-C comes from the external Deep engine (Ghidra), not the original source"
+    }
+  ],
+  "coverage": {
+    "status": "unknown"
+  },
+  "locations": [
+    {
+      "kind": "address",
+      "value": "0x100946ff0"
+    }
+  ],
+  "links": [],
+  "carries_target_content": true
+}

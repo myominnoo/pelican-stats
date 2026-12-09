@@ -1,0 +1,19 @@
+{
+  "id": "unk_f0232e3bd917416b",
+  "revision": 2,
+  "question": "What exact convergence tolerances and maximum-iteration defaults does the original binary logit optimizer use?",
+  "severity": "medium",
+  "domain": "statistics/logit",
+  "status": "resolved",
+  "probes": [
+    "Trace the optimizer that populates the structure consumed by function 0x1007df3b0",
+    "Compare iteration output on a difficult binary dataset"
+  ],
+  "evidence_for": [
+    "ev_814ac9223ec6e8900576974d75127a600ed76cea07915bd4bed41bf39a3fbdf7",
+    "ev_958cd89ea9d5ee24f8756f78e7e6103bb2d7fbf5049688cf4687bc83d88bba53",
+    "ev_d46104fe8664d18864acacf5525e174e8d2bb19f14cd243569a83bc638bc3279"
+  ],
+  "evidence_against": [],
+  "resolution": "The installed ML wrapper defaults coefficient and log-likelihood tolerances to 1e-6 and uses c(maxiter); the installed optimizer help identifies the normal c(maxiter) default as 16,000."
+}

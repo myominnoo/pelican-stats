@@ -1,0 +1,54 @@
+{
+  "id": "ev_0137ff6f245c0843f7047f6603bb450086f6afcdf3231c0c08a51ed8fa3cbc67",
+  "subject": {
+    "kind": "mach-o",
+    "sha256": "9b870ae7cc2758941d29c50ea7186f956099e7a94ee9b766bbcf63966e2b33f7",
+    "name": "StataMP"
+  },
+  "operation": "native_strings_find",
+  "params": {
+    "case_sensitive": false,
+    "limit": 20,
+    "mode": "literal",
+    "offset": 0,
+    "pattern": "LR chi2"
+  },
+  "result": {
+    "matches": [
+      {
+        "address": "0x10144e620",
+        "references": [
+          {
+            "from": "0x1009456a6",
+            "function": "sub_100945640"
+          }
+        ],
+        "section": "__cstring",
+        "text": "LR chi2 contribution"
+      }
+    ],
+    "total": 1
+  },
+  "summary": "1 strings match \"LR chi2\".",
+  "confidence": "observed",
+  "authority": "original-files",
+  "environment": {
+    "clean_room": false,
+    "engine": "builtin",
+    "engine_version": "0.6.1",
+    "host": "macos-aarch64"
+  },
+  "limitations": [
+    {
+      "code": "data_sections_only",
+      "message": "only strings stored in the file are searched (absence is not proof)"
+    }
+  ],
+  "coverage": {
+    "status": "complete",
+    "examined": 1,
+    "total": 1
+  },
+  "locations": [],
+  "links": []
+}

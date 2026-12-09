@@ -1,0 +1,598 @@
+{
+  "id": "ev_ba77b840af3561449a8a0defff492e5cdc6c18eca80cd3dcce9b9eb12e94838f",
+  "subject": {
+    "kind": "mach-o",
+    "sha256": "9b870ae7cc2758941d29c50ea7186f956099e7a94ee9b766bbcf63966e2b33f7",
+    "name": "StataMP"
+  },
+  "operation": "native_strings_find",
+  "params": {
+    "case_sensitive": false,
+    "limit": 50,
+    "mode": "literal",
+    "offset": 0,
+    "pattern": "tabulate"
+  },
+  "result": {
+    "matches": [
+      {
+        "address": "0x101439024",
+        "references": [
+          {
+            "from": "0x10061527f",
+            "function": "sub_1006151e0"
+          }
+        ],
+        "section": "__cstring",
+        "text": "{cmd:help} {help tabulate} for details\n"
+      },
+      {
+        "address": "0x1014520f8",
+        "references": [
+          {
+            "from": "0x1009cc5d0",
+            "function": "sub_1009cc4f0"
+          },
+          {
+            "from": "0x100c4b8e1",
+            "function": "sub_100c4b6d0"
+          }
+        ],
+        "section": "__cstring",
+        "text": "tabulate"
+      },
+      {
+        "address": "0x101dcb9b2",
+        "references": [
+          {
+            "from": "0x101de4c18",
+            "function": null
+          }
+        ],
+        "section": "__data",
+        "text": "svy: tabulate"
+      },
+      {
+        "address": "0x101dcb9e1",
+        "references": [
+          {
+            "from": "0x101de4c30",
+            "function": null
+          }
+        ],
+        "section": "__data",
+        "text": "svy: tabulate"
+      },
+      {
+        "address": "0x101dcba19",
+        "references": [
+          {
+            "from": "0x101de4c48",
+            "function": null
+          }
+        ],
+        "section": "__data",
+        "text": "svy: tabulate"
+      },
+      {
+        "address": "0x101dcba50",
+        "references": [
+          {
+            "from": "0x101de4c60",
+            "function": null
+          }
+        ],
+        "section": "__data",
+        "text": "svy: tabulate"
+      },
+      {
+        "address": "0x101dcba81",
+        "references": [
+          {
+            "from": "0x101de4c78",
+            "function": null
+          }
+        ],
+        "section": "__data",
+        "text": "svy: tabulate"
+      },
+      {
+        "address": "0x101dcbaaf",
+        "references": [
+          {
+            "from": "0x101de4c90",
+            "function": null
+          }
+        ],
+        "section": "__data",
+        "text": "svy: tabulate"
+      },
+      {
+        "address": "0x101dcbade",
+        "references": [
+          {
+            "from": "0x101de4ca8",
+            "function": null
+          }
+        ],
+        "section": "__data",
+        "text": "svy: tabulate"
+      },
+      {
+        "address": "0x101dcbb11",
+        "references": [
+          {
+            "from": "0x101de4cc0",
+            "function": null
+          }
+        ],
+        "section": "__data",
+        "text": "svy: tabulate"
+      },
+      {
+        "address": "0x101dcbb44",
+        "references": [
+          {
+            "from": "0x101de4cd8",
+            "function": null
+          }
+        ],
+        "section": "__data",
+        "text": "svy: tabulate"
+      },
+      {
+        "address": "0x101dcbb66",
+        "references": [
+          {
+            "from": "0x101de4cf0",
+            "function": null
+          }
+        ],
+        "section": "__data",
+        "text": "svy: tabulate"
+      },
+      {
+        "address": "0x101dcbba3",
+        "references": [
+          {
+            "from": "0x101de4d08",
+            "function": null
+          }
+        ],
+        "section": "__data",
+        "text": "svy: tabulate"
+      },
+      {
+        "address": "0x101dcbbe1",
+        "references": [
+          {
+            "from": "0x101de4d20",
+            "function": null
+          }
+        ],
+        "section": "__data",
+        "text": "svy: tabulate"
+      },
+      {
+        "address": "0x101dcbc2e",
+        "references": [
+          {
+            "from": "0x101de4d38",
+            "function": null
+          }
+        ],
+        "section": "__data",
+        "text": "svy: tabulate"
+      },
+      {
+        "address": "0x101dcbc65",
+        "references": [
+          {
+            "from": "0x101de4d50",
+            "function": null
+          }
+        ],
+        "section": "__data",
+        "text": "svy: tabulate"
+      },
+      {
+        "address": "0x101dcbca9",
+        "references": [
+          {
+            "from": "0x101de4d68",
+            "function": null
+          }
+        ],
+        "section": "__data",
+        "text": "svy: tabulate"
+      },
+      {
+        "address": "0x101dcbce6",
+        "references": [
+          {
+            "from": "0x101de4d80",
+            "function": null
+          }
+        ],
+        "section": "__data",
+        "text": "svy: tabulate"
+      },
+      {
+        "address": "0x101dcbd21",
+        "references": [
+          {
+            "from": "0x101de4d98",
+            "function": null
+          }
+        ],
+        "section": "__data",
+        "text": "svy: tabulate"
+      },
+      {
+        "address": "0x101dcbd53",
+        "references": [
+          {
+            "from": "0x101de4db0",
+            "function": null
+          }
+        ],
+        "section": "__data",
+        "text": "svy: tabulate"
+      },
+      {
+        "address": "0x101dcbd89",
+        "references": [
+          {
+            "from": "0x101de4dc8",
+            "function": null
+          }
+        ],
+        "section": "__data",
+        "text": "svy: tabulate"
+      },
+      {
+        "address": "0x101dcbdbf",
+        "references": [
+          {
+            "from": "0x101de4de0",
+            "function": null
+          }
+        ],
+        "section": "__data",
+        "text": "svy: tabulate"
+      },
+      {
+        "address": "0x101dcbdf5",
+        "references": [
+          {
+            "from": "0x101de4df8",
+            "function": null
+          }
+        ],
+        "section": "__data",
+        "text": "svy: tabulate"
+      },
+      {
+        "address": "0x101dcbe29",
+        "references": [
+          {
+            "from": "0x101de4e10",
+            "function": null
+          }
+        ],
+        "section": "__data",
+        "text": "svy: tabulate"
+      },
+      {
+        "address": "0x101dcbe61",
+        "references": [
+          {
+            "from": "0x101de4e28",
+            "function": null
+          }
+        ],
+        "section": "__data",
+        "text": "svy: tabulate"
+      },
+      {
+        "address": "0x101dcbe99",
+        "references": [
+          {
+            "from": "0x101de4e40",
+            "function": null
+          }
+        ],
+        "section": "__data",
+        "text": "svy: tabulate"
+      },
+      {
+        "address": "0x101dcbed1",
+        "references": [
+          {
+            "from": "0x101de4e58",
+            "function": null
+          }
+        ],
+        "section": "__data",
+        "text": "svy: tabulate"
+      },
+      {
+        "address": "0x101dcbefc",
+        "references": [
+          {
+            "from": "0x101de4e70",
+            "function": null
+          }
+        ],
+        "section": "__data",
+        "text": "svy: tabulate"
+      },
+      {
+        "address": "0x101dcbf27",
+        "references": [
+          {
+            "from": "0x101de4e88",
+            "function": null
+          }
+        ],
+        "section": "__data",
+        "text": "svy: tabulate"
+      },
+      {
+        "address": "0x101dcbf50",
+        "references": [
+          {
+            "from": "0x101de4ea0",
+            "function": null
+          }
+        ],
+        "section": "__data",
+        "text": "svy: tabulate"
+      },
+      {
+        "address": "0x101dcbf7d",
+        "references": [
+          {
+            "from": "0x101de4eb8",
+            "function": null
+          }
+        ],
+        "section": "__data",
+        "text": "svy: tabulate"
+      },
+      {
+        "address": "0x101dcbfaa",
+        "references": [
+          {
+            "from": "0x101de4ed0",
+            "function": null
+          }
+        ],
+        "section": "__data",
+        "text": "svy: tabulate"
+      },
+      {
+        "address": "0x101dcbfd7",
+        "references": [
+          {
+            "from": "0x101de4ee8",
+            "function": null
+          }
+        ],
+        "section": "__data",
+        "text": "svy: tabulate"
+      },
+      {
+        "address": "0x101dcc004",
+        "references": [
+          {
+            "from": "0x101de4f00",
+            "function": null
+          }
+        ],
+        "section": "__data",
+        "text": "svy: tabulate"
+      },
+      {
+        "address": "0x101dcc033",
+        "references": [
+          {
+            "from": "0x101de4f18",
+            "function": null
+          }
+        ],
+        "section": "__data",
+        "text": "svy: tabulate"
+      },
+      {
+        "address": "0x101dcc064",
+        "references": [
+          {
+            "from": "0x101de4f30",
+            "function": null
+          }
+        ],
+        "section": "__data",
+        "text": "svy: tabulate"
+      },
+      {
+        "address": "0x101dcc083",
+        "references": [
+          {
+            "from": "0x101de4f48",
+            "function": null
+          }
+        ],
+        "section": "__data",
+        "text": "svy: tabulate"
+      },
+      {
+        "address": "0x101e0eb5a",
+        "references": [
+          {
+            "from": "0x101e2e3a0",
+            "function": null
+          }
+        ],
+        "section": "__data",
+        "text": "svy: tabulate"
+      },
+      {
+        "address": "0x101e0eb6c",
+        "references": [
+          {
+            "from": "0x101e2e3b0",
+            "function": null
+          }
+        ],
+        "section": "__data",
+        "text": "\"tabulate\""
+      },
+      {
+        "address": "0x101e0eb77",
+        "references": [
+          {
+            "from": "0x101e2e3b8",
+            "function": null
+          }
+        ],
+        "section": "__data",
+        "text": "svy: tabulate"
+      },
+      {
+        "address": "0x101e0eb9b",
+        "references": [
+          {
+            "from": "0x101e2e3d0",
+            "function": null
+          }
+        ],
+        "section": "__data",
+        "text": "svy: tabulate"
+      },
+      {
+        "address": "0x101e0ebcf",
+        "references": [
+          {
+            "from": "0x101e2e3e8",
+            "function": null
+          }
+        ],
+        "section": "__data",
+        "text": "svy: tabulate"
+      },
+      {
+        "address": "0x101e0ebfb",
+        "references": [
+          {
+            "from": "0x101e2e400",
+            "function": null
+          }
+        ],
+        "section": "__data",
+        "text": "svy: tabulate"
+      },
+      {
+        "address": "0x101e0ec21",
+        "references": [
+          {
+            "from": "0x101e2e418",
+            "function": null
+          }
+        ],
+        "section": "__data",
+        "text": "svy: tabulate"
+      },
+      {
+        "address": "0x101e0ec45",
+        "references": [
+          {
+            "from": "0x101e2e430",
+            "function": null
+          }
+        ],
+        "section": "__data",
+        "text": "svy: tabulate"
+      },
+      {
+        "address": "0x101e0ec75",
+        "references": [
+          {
+            "from": "0x101e2e448",
+            "function": null
+          }
+        ],
+        "section": "__data",
+        "text": "svy: tabulate"
+      },
+      {
+        "address": "0x101e0eca6",
+        "references": [
+          {
+            "from": "0x101e2e460",
+            "function": null
+          }
+        ],
+        "section": "__data",
+        "text": "svy: tabulate"
+      },
+      {
+        "address": "0x101e0eccf",
+        "references": [
+          {
+            "from": "0x101e2e478",
+            "function": null
+          }
+        ],
+        "section": "__data",
+        "text": "svy: tabulate"
+      },
+      {
+        "address": "0x101e0ecf6",
+        "references": [
+          {
+            "from": "0x101e2e490",
+            "function": null
+          }
+        ],
+        "section": "__data",
+        "text": "svy: tabulate"
+      },
+      {
+        "address": "0x101e0ed2f",
+        "references": [
+          {
+            "from": "0x101e2e4a8",
+            "function": null
+          }
+        ],
+        "section": "__data",
+        "text": "svy: tabulate"
+      }
+    ],
+    "total": 72
+  },
+  "summary": "72 strings match \"tabulate\".",
+  "confidence": "observed",
+  "authority": "original-files",
+  "environment": {
+    "clean_room": false,
+    "engine": "builtin",
+    "engine_version": "0.6.1",
+    "host": "macos-aarch64"
+  },
+  "limitations": [
+    {
+      "code": "data_sections_only",
+      "message": "only strings stored in the file are searched (absence is not proof)"
+    }
+  ],
+  "coverage": {
+    "status": "partial",
+    "examined": 50,
+    "total": 72,
+    "next_offset": 50
+  },
+  "locations": [],
+  "links": []
+}

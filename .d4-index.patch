@@ -1,0 +1,61 @@
+diff --git a/src/main.rs b/src/main.rs
+--- a/src/main.rs
++++ b/src/main.rs
+@@ -18,6 +18,7 @@ mod packages;
+ mod project;
+ mod rbridge;
++mod registry;
+ mod runtime;
+ mod settings;
+ mod setup_ui;
+@@ -87,6 +88,7 @@ struct App {
+     ai_mode: bool,
+     ai_status: String,
+     ai_result: Option<Receiver<Result<String, String>>>,
++    registry: registry::Registry,
+     show_ai: bool,
+     last_graph: Option<Graph>,
+     /// Open the Data Editor once the next command (a frame change) has run.
+@@ -104,12 +106,13 @@ impl App {
+         let (r_connected, r_status_detail) = test_rscript(&rscript_path);
+         let ai_backends = ai::detect();
+         let ai_status = detection_summary(&ai_backends);
++        let registry = registry::shipped().expect("embedded procedure registry must be valid");
+         let mut a = App {
+             interp: Interp::new(), log: vec![], history: vec![], hist_pos: None, input: String::new(), graph: None,
+             show_browser: false, selected_var: None, var_filter: String::new(), screenshot, frame: 0, focus_cmd: true, theme: 1, show_settings: false, settings_section: 0, text_size: TYPE_CODE,
+             rscript_path, r_connected, r_status_detail,
+             ai_backends, ai_selected: 0, ai_prompt: String::new(), ai_language: 0, ai_mode: false,
+-            ai_status, ai_result: None, show_ai: false, last_graph: None, open_browser_next: false, renaming: None, settings_shown: false, setup: setup_ui::Setup::new(),
++            ai_status, ai_result: None, registry, show_ai: false, last_graph: None, open_browser_next: false, renaming: None, settings_shown: false, setup: setup_ui::Setup::new(),
+         };
+         if let Ok(dir) = std::env::current_dir() {
+             if let Some(w) = project::check(&dir) { a.log.push((Kind::Err, w)); }
+@@ -139,13 +142,14 @@ impl App {
+             "██║     ███████╗███████╗██║╚██████╗██║  ██║██║ ╚████║",
+             "╚═╝     ╚══════╝╚══════╝╚═╝ ╚═════╝╚═╝  ╚═╝╚═╝  ╚═══╝",
+         ];
+-        let info: [(&str, String); 9] = [
++        let info: [(&str, String); 10] = [
+             ("Version", "Pelican Stats 1.0".into()),
+             ("Purpose", "Statistics and data analysis".into()),
+             ("Engine", engine),
+             ("Add-ons", addons),
+             ("Data", "none yet (type sysuse for an example)".into()),
+             ("AI", ai),
++            ("Procedures", format!("{} ready", a.registry.procedures.len())),
+             ("Commands", "Stata style; type help for the list".into()),
+             ("Suite", "Pelican (with Pelican Down)".into()),
+             ("", String::new()),
+diff --git a/docs/TASKS.md b/docs/TASKS.md
+--- a/docs/TASKS.md
++++ b/docs/TASKS.md
+@@ -96,7 +96,7 @@ Rule (owner 2026-12-05): add R add-ons one at a time, only when a feature needs
+ | D1 | [ ] | R | Move the AI detection into one function that you can test. Do not change the behaviour. | `src/ai.rs` | `cargo test ai::detect` |
+ | D2 | [ ] | F | Make the metadata for the AI: names, labels, types and summaries. Hide counts below 5. Hide min and max of ID and date-of-birth variables. Never add values. | `src/ai_meta.rs`, `src/main.rs` | `cargo test ai_meta::privacy_rules` |
+ | D3 | [ ] | F | Add the privacy setting. The default is "metadata only". Only Settings can change it. | `src/ai.rs`, `src/main.rs` | `cargo test ai::no_raw_data` |
+-| D4 | [ ] | F | Add the procedure registry with 3 entries (summarize, tabulate, regress). Each entry has: id, title, Stata command, R function, typed arguments, checks, output type, example prompts, version. | `registry/procedures.json`, `src/registry.rs`, `src/main.rs` | `cargo test registry::loads` |
++| D4 | [x] | F | Add the procedure registry with 3 entries (summarize, tabulate, regress). Each entry has: id, title, Stata command, R function, typed arguments, checks, output type, example prompts, version. | `registry/procedures.json`, `src/registry.rs`, `src/main.rs` | `cargo test registry::loads` |
+ | D5 | [ ] | F | Let the AI select an entry and fill its arguments. Check the arguments against the dataset. | `src/ai.rs`, `src/registry.rs` | `cargo test registry::validate_args` |
+ | D6 | [ ] | F | Add two run modes: "approve each step" and "run all". "Run all" stops at an error or a failed check and shows a summary. | `src/ai.rs`, `src/main.rs` | `cargo test ai::run_modes` |
+ | D7 | [ ] | F | Save each AI step in History as a Stata command and an R command. | `src/ai.rs`, `src/main.rs` | `cargo test ai::records_commands` |

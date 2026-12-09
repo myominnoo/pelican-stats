@@ -1,0 +1,263 @@
+{
+  "id": "ev_79db71bd2949dcb8ea06a555a569400085d20b0ce2edeb71c96ac8c5c574c777",
+  "subject": {
+    "kind": "mach-o",
+    "sha256": "9b870ae7cc2758941d29c50ea7186f956099e7a94ee9b766bbcf63966e2b33f7",
+    "name": "StataMP"
+  },
+  "operation": "native_strings_find",
+  "params": {
+    "case_sensitive": false,
+    "limit": 50,
+    "mode": "literal",
+    "offset": 0,
+    "pattern": "summarize"
+  },
+  "result": {
+    "matches": [
+      {
+        "address": "0x101e53589",
+        "references": [
+          {
+            "from": "0x101e5a970",
+            "function": null
+          }
+        ],
+        "section": "__data",
+        "text": "misstable summarize"
+      },
+      {
+        "address": "0x101e535c8",
+        "references": [
+          {
+            "from": "0x101e5a988",
+            "function": null
+          }
+        ],
+        "section": "__data",
+        "text": "misstable summarize"
+      },
+      {
+        "address": "0x101e5360b",
+        "references": [
+          {
+            "from": "0x101e5a9a0",
+            "function": null
+          }
+        ],
+        "section": "__data",
+        "text": "misstable summarize"
+      },
+      {
+        "address": "0x101e53660",
+        "references": [
+          {
+            "from": "0x101e5a9b8",
+            "function": null
+          }
+        ],
+        "section": "__data",
+        "text": "misstable summarize"
+      },
+      {
+        "address": "0x101e56de5",
+        "references": [
+          {
+            "from": "0x101e5c1d0",
+            "function": null
+          }
+        ],
+        "section": "__data",
+        "text": "summarize"
+      },
+      {
+        "address": "0x101e56e11",
+        "references": [
+          {
+            "from": "0x101e5c1e8",
+            "function": null
+          }
+        ],
+        "section": "__data",
+        "text": "summarize"
+      },
+      {
+        "address": "0x101e56e3f",
+        "references": [
+          {
+            "from": "0x101e5c200",
+            "function": null
+          }
+        ],
+        "section": "__data",
+        "text": "summarize"
+      },
+      {
+        "address": "0x101e56e6b",
+        "references": [
+          {
+            "from": "0x101e5c218",
+            "function": null
+          }
+        ],
+        "section": "__data",
+        "text": "summarize"
+      },
+      {
+        "address": "0x101e56e99",
+        "references": [
+          {
+            "from": "0x101e5c230",
+            "function": null
+          }
+        ],
+        "section": "__data",
+        "text": "summarize"
+      },
+      {
+        "address": "0x101e56ec7",
+        "references": [
+          {
+            "from": "0x101e5c248",
+            "function": null
+          }
+        ],
+        "section": "__data",
+        "text": "summarize"
+      },
+      {
+        "address": "0x101e56ef5",
+        "references": [
+          {
+            "from": "0x101e5c260",
+            "function": null
+          }
+        ],
+        "section": "__data",
+        "text": "summarize"
+      },
+      {
+        "address": "0x101e5f857",
+        "references": [
+          {
+            "from": "0x101e614a8",
+            "function": null
+          }
+        ],
+        "section": "__data",
+        "text": "misstable summarize"
+      },
+      {
+        "address": "0x101e6321c",
+        "references": [
+          {
+            "from": "0x101e658e8",
+            "function": null
+          }
+        ],
+        "section": "__data",
+        "text": "estat grsummarize"
+      },
+      {
+        "address": "0x101e63241",
+        "references": [
+          {
+            "from": "0x101e65900",
+            "function": null
+          }
+        ],
+        "section": "__data",
+        "text": "estat grsummarize"
+      },
+      {
+        "address": "0x101e6326d",
+        "references": [
+          {
+            "from": "0x101e65918",
+            "function": null
+          }
+        ],
+        "section": "__data",
+        "text": "estat grsummarize"
+      },
+      {
+        "address": "0x101e6329e",
+        "references": [
+          {
+            "from": "0x101e65930",
+            "function": null
+          }
+        ],
+        "section": "__data",
+        "text": "estat grsummarize"
+      },
+      {
+        "address": "0x101e632ca",
+        "references": [
+          {
+            "from": "0x101e65948",
+            "function": null
+          }
+        ],
+        "section": "__data",
+        "text": "estat grsummarize"
+      },
+      {
+        "address": "0x101e63f3a",
+        "references": [
+          {
+            "from": "0x101e65d80",
+            "function": null
+          }
+        ],
+        "section": "__data",
+        "text": "estat summarize"
+      },
+      {
+        "address": "0x101e82630",
+        "references": [
+          {
+            "from": "0x101e82938",
+            "function": null
+          }
+        ],
+        "section": "__data",
+        "text": "summarize"
+      },
+      {
+        "address": "0x101e8f2c6",
+        "references": [
+          {
+            "from": "0x100b3649e",
+            "function": "-[STSEMWindowController estimationMenuAction:]"
+          }
+        ],
+        "section": "__data",
+        "text": "summarize"
+      }
+    ],
+    "total": 20
+  },
+  "summary": "20 strings match \"summarize\".",
+  "confidence": "observed",
+  "authority": "original-files",
+  "environment": {
+    "clean_room": false,
+    "engine": "builtin",
+    "engine_version": "0.6.1",
+    "host": "macos-aarch64"
+  },
+  "limitations": [
+    {
+      "code": "data_sections_only",
+      "message": "only strings stored in the file are searched (absence is not proof)"
+    }
+  ],
+  "coverage": {
+    "status": "complete",
+    "examined": 20,
+    "total": 20
+  },
+  "locations": [],
+  "links": []
+}

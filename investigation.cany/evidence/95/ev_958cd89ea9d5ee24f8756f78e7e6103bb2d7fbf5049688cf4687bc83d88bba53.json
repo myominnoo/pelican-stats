@@ -1,0 +1,54 @@
+{
+  "id": "ev_958cd89ea9d5ee24f8756f78e7e6103bb2d7fbf5049688cf4687bc83d88bba53",
+  "subject": {
+    "kind": "text",
+    "sha256": "452ae7e932b1c81061aa24097d939998884b3bc9f81674d2df3b5d5daf9f568b",
+    "name": "ml_5.ado"
+  },
+  "operation": "core_text_read",
+  "params": {
+    "limit": 28,
+    "offset": 842,
+    "path": "/Applications/Stata/ado/base/m/ml_5.ado"
+  },
+  "result": {
+    "cut_lines": [],
+    "encoding": "utf8",
+    "file_size": 31724,
+    "lines": 28,
+    "more": true,
+    "offset": 842,
+    "path": "/Applications/Stata/ado/base/m/ml_5.ado",
+    "replaced_sequences": 0,
+    "text": "\tparse \"`*'\", parse(\" ,\")\n\tlocal b $S_mlmb     /* starting values on entrance */\n\tglobal S_mlsf `1'\n\tlocal f $S_mlsf     /* scalar name to contain function value */\n\tglobal S_mlmv `2'\n\tlocal v $S_mlmv     /* matrix name to contain variance matrix */\n\n\n\tmac shift 2\n\tlocal options \"DACC(real 1e-5) Fcnlabel(string) STYLE(int 0) LTOLera(real 1e-6) TOLeran(real 1e-6) ITERate(int `c(maxiter)') TRace\"\n\tparse \"`*'\"\n\n\tif \"`fcnlabe'\" == \"\" {\n\t\tlocal fcnlabe \"Log Likelihood\"\n\t}\n\n\tlocal method $S_mlmeth\n\tif (\"`method'\"==\"mx_d2\") { local method $S_mlfunc }\n\telse if \"`method'\"==\"mx_lf\" {\n\t\tlocal dim : coleq(`b')\n\t\tlocal dim : word count `dim'\n\t\tglobal S_mlfS\n\t\tlocal i 1\n\t\twhile `i'<=`dim' {\n\t\t\ttempvar base\t\t/* base just temporary */\n\t\t\tglobal S_mlfS \"$S_mlfS `base'\"\n\t\t\tlocal i=`i'+1\n\t\t}\n",
+    "total_lines": 1355
+  },
+  "summary": "ml_5.ado: lines 843–870 of 1355 (UTF-8).",
+  "confidence": "observed",
+  "authority": "original-files",
+  "environment": {
+    "clean_room": false,
+    "engine": "builtin",
+    "engine_version": "0.6.1",
+    "host": "macos-aarch64"
+  },
+  "limitations": [
+    {
+      "code": "text_as_stored",
+      "message": "The file is read as text as it is stored: nothing is run, rendered or formatted, and text a program builds or downloads while it runs isn't here."
+    }
+  ],
+  "coverage": {
+    "status": "partial",
+    "examined": 28,
+    "total": 1355,
+    "next_offset": 870
+  },
+  "locations": [
+    {
+      "kind": "path",
+      "value": "/Applications/Stata/ado/base/m/ml_5.ado"
+    }
+  ],
+  "links": []
+}
