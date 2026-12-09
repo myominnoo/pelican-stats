@@ -82,7 +82,7 @@ Dialogs: every dialog uses the dialog kit in `src/main.rs` (`dialog_dim`, `dialo
 +-----------+----------------------------------+---------------+
 | Command / Ask AI tabs, input box, Run                        |
 +--------------------------------------------------------------+
-| Status: working folder ..................... Vars  Obs      |
+| Status: working folder ........ Vars  Obs ........ R status |
 +--------------------------------------------------------------+
 ```
 - Title bar: 32 px high on macOS (40 px elsewhere). Controls 22 px (tight). App name bold Card 14.
@@ -90,6 +90,8 @@ Dialogs: every dialog uses the dialog kit in `src/main.rs` (`dialog_dim`, `dialo
 - Control height: 28 px in the window, 22 px in the title bar (see 4a). Icons in the theme toggle at 75% size.
 - Spacing steps: 4, 8, 12, 16 px. Use these only.
 - Settings: a centred dialog over a dimmed window, with a navigation rail on the left and cards on the right.
+- Status bar: working folder on the left; dataset, variable and observation counts next; R version status at the far right.
+- The Properties card title states its context (`Properties: Data` or `Properties: Variable`), with the dataset or variable name directly below. Data and Variables highlight only the item whose details are shown in Properties. In Data, each row-by-column count sits directly after its dataset name. The Variables title includes the current variable count in parentheses. All four sidebar cards use a compact 2 px row gap, 14 × 12 px inner padding, and an 8 px gap between stacked cards; Variables and Properties share the same key-column width. Property values wrap for up to four lines before truncation.
 
 ## 6. UI/UX rules
 - Command and Ask AI are two modes of one input. Enter runs. Shift+Enter adds a new line.

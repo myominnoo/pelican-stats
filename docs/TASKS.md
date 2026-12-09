@@ -1,7 +1,7 @@
 # Pelican Stats — Implementation tasks (tracker)
 
 Source: `docs/PLAN.md` (sections 6 and 7 are the decisions). Design: `docs/DESIGN.md`.
-Status: Phase A, S and B done; Phase C done (2026-12-05). M1–M3 done. Next: M4, then D1, after the owner says "proceed".
+Status: Phase A, S, B, C and M done (2026-12-06). D1–D5 done. Next: D6, after the owner says "proceed".
 
 ## Rules
 1. Do one task at a time. Do the tasks in the given order.
@@ -88,16 +88,16 @@ Rule (owner 2026-12-05): add R add-ons one at a time, only when a feature needs 
 | M1 | [x] | F | Keep a list of named datasets in the app; one is active. `use`/`sysuse` add a dataset. | `src/frames.rs`, `src/commands.rs` | `cargo test frames::tests::list` |
 | M2 | [x] | F | Add commands `frame list`, `frame change`, `frame drop`, `frame rename`, `frame copy`. | `src/frames.rs`, `src/commands.rs` | `cargo test frames::tests::commands` |
 | M3 | [x] | F | Add the "Datasets" panel above History: tree, active at the top, expand to see variables, click to make active. | `src/main.rs` | screenshot |
-| M4 | [ ] | F | Keep every dataset in R (`pelican_frames`); only the active one is copied to the app. | `runtime/pelican/frames.R`, `src/rbridge.rs`, `src/commands.rs` | `cargo test rbridge::tests::frames -- --ignored` (needs R) |
+| M4 | [x] | F | Keep every dataset in R (`pelican_frames`); only the active one is copied to the app. | `runtime/pelican/frames.R`, `src/rbridge.rs`, `src/commands.rs` | `cargo test rbridge::tests::frames -- --ignored` (needs R) |
 
 ## Phase D — AI detection and use
 | # | St | Type | Task | Files | Verify |
 |---|---|---|---|---|---|
-| D1 | [ ] | R | Move the AI detection into one function that you can test. Do not change the behaviour. | `src/ai.rs` | `cargo test ai::detect` |
-| D2 | [ ] | F | Make the metadata for the AI: names, labels, types and summaries. Hide counts below 5. Hide min and max of ID and date-of-birth variables. Never add values. | `src/ai_meta.rs`, `src/main.rs` | `cargo test ai_meta::privacy_rules` |
-| D3 | [ ] | F | Add the privacy setting. The default is "metadata only". Only Settings can change it. | `src/ai.rs`, `src/main.rs` | `cargo test ai::no_raw_data` |
-| D4 | [ ] | F | Add the procedure registry with 3 entries (summarize, tabulate, regress). Each entry has: id, title, Stata command, R function, typed arguments, checks, output type, example prompts, version. | `registry/procedures.json`, `src/registry.rs`, `src/main.rs` | `cargo test registry::loads` |
-| D5 | [ ] | F | Let the AI select an entry and fill its arguments. Check the arguments against the dataset. | `src/ai.rs`, `src/registry.rs` | `cargo test registry::validate_args` |
+| D1 | [x] | R | Move the AI detection into one function that you can test. Do not change the behaviour. | `src/ai.rs` | `cargo test ai::detect` |
+| D2 | [x] | F | Make the metadata for the AI: names, labels, types and summaries. Hide counts below 5. Hide min and max of ID and date-of-birth variables. Never add values. | `src/ai_meta.rs`, `src/main.rs` | `cargo test ai_meta::privacy_rules` |
+| D3 | [x] | F | Add the privacy setting. The default is "metadata only". Only Settings can change it. | `src/ai.rs`, `src/main.rs` | `cargo test ai::no_raw_data` |
+| D4 | [x] | F | Add the procedure registry with 3 entries (summarize, tabulate, regress). Each entry has: id, title, Stata command, R function, typed arguments, checks, output type, example prompts, version. | `registry/procedures.json`, `src/registry.rs`, `src/main.rs` | `cargo test registry::loads` |
+| D5 | [x] | F | Let the AI select an entry and fill its arguments. Check the arguments against the dataset. | `src/ai.rs`, `src/registry.rs` | `cargo test registry::validate_args` |
 | D6 | [ ] | F | Add two run modes: "approve each step" and "run all". "Run all" stops at an error or a failed check and shows a summary. | `src/ai.rs`, `src/main.rs` | `cargo test ai::run_modes` |
 | D7 | [ ] | F | Save each AI step in History as a Stata command and an R command. | `src/ai.rs`, `src/main.rs` | `cargo test ai::records_commands` |
 | D8 | [ ] | F | When no entry fits, show AI code in "draft" mode only. Never run draft code automatically. | `src/ai.rs`, `src/main.rs` | `cargo test ai::draft_never_runs` |
@@ -142,4 +142,4 @@ Rule for E3 onward: when a result cannot be the same by design (random numbers, 
 Plan only. Do not divide into tasks until the owner asks.
 
 ## Next action
-Do task D1 only. Then stop and wait for "proceed".
+Do task D6 only. Then stop and wait for "proceed".

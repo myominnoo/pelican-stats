@@ -65,6 +65,17 @@ impl App {
     fn page_ai(&mut self, ui: &mut egui::Ui) {
         card(ui, |ui| {
             caption(ui, "Assistant");
+            row(ui, "Data sharing", 240.0, |ui| {
+                look::seg(ui, &mut self.ai_privacy, &[
+                    (crate::ai::Privacy::MetadataOnly, "Metadata only"),
+                    (crate::ai::Privacy::IncludeRows, "Include rows"),
+                ]);
+            });
+            look::quiet(ui, if self.ai_privacy == crate::ai::Privacy::MetadataOnly {
+                "Names, labels, types and summaries are shared; row values stay on this computer."
+            } else {
+                "The current dataset's row values will be included in AI requests."
+            });
             let name = self.ai_backends.get(self.ai_selected).map(|b| b.name.clone()).unwrap_or_else(|| "No AI selected".into());
             row(ui, &name, 90.0, |ui| { if look::button(ui, "Detect") { self.detect_ai(); } });
             if !self.ai_backends.is_empty() {

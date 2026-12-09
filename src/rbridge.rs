@@ -50,7 +50,7 @@ pub fn session_info(root: &Path, version: &str, lock: &crate::packages::Lock) ->
 }
 
 /// The server and the Pelican R functions it serves (one file per command, runtime/pelican/).
-const SERVER_R: &str = concat!(include_str!("../runtime/pelican/summarize.R"), "\n", include_str!("../runtime/pelican/io.R"), "\n", include_str!("../runtime/server.R"));
+const SERVER_R: &str = concat!(include_str!("../runtime/pelican/summarize.R"), "\n", include_str!("../runtime/pelican/io.R"), "\n", include_str!("../runtime/pelican/frames.R"), "\n", include_str!("../runtime/server.R"));
 const MARK: char = '\u{1e}';
 
 /// One R process kept open for the whole session (task C1). Commands go in over stdin and the
@@ -106,6 +106,21 @@ impl Session {
         crate::data::write_csv(ds, f.to_str().unwrap_or_default())?;
         self.load_csv(&f).map(|_| ())
     }
+    /// Copy the active R dataset back for the panels. Inactive datasets stay only in R.
+    pub fn pull(&mut self) -> Result<crate::data::Dataset, String> {
+        let f = std::env::temp_dir().join(format!("pelican-view-{}.csv", std::process::id()));
+        self.eval(&format!("utils::write.csv(as.data.frame(lapply(pelican_data, function(x) if (inherits(x, 'haven_labelled')) as.vector(x) else x)), '{}', row.names = FALSE, na = '')", r_path(&f)))?;
+        let mut ds = crate::data::read_csv(f.to_str().unwrap_or_default())?;
+        for (name, label, _) in self.varinfo()? {
+            if let Some(v) = ds.vars.iter_mut().find(|v| v.name == name) { v.label = label; }
+        }
+        Ok(ds)
+    }
+    pub fn frame_store(&mut self, name: &str) -> Result<(), String> { self.eval(&format!("pelican_frame_store(\"{}\")", r_text(name))).map(|_| ()) }
+    pub fn frame_change(&mut self, name: &str) -> Result<(), String> { self.eval(&format!("pelican_frame_change(\"{}\")", r_text(name))).map(|_| ()) }
+    pub fn frame_drop(&mut self, name: &str) -> Result<(), String> { self.eval(&format!("pelican_frame_drop(\"{}\")", r_text(name))).map(|_| ()) }
+    pub fn frame_rename(&mut self, old: &str, new: &str) -> Result<(), String> { self.eval(&format!("pelican_frame_rename(\"{}\", \"{}\")", r_text(old), r_text(new))).map(|_| ()) }
+    pub fn frame_copy(&mut self, from: &str, to: &str) -> Result<(), String> { self.eval(&format!("pelican_frame_copy(\"{}\", \"{}\")", r_text(from), r_text(to))).map(|_| ()) }
     /// Open any file rio reads as the dataset in R (C6); returns (variables, observations).
     pub fn import(&mut self, path: &Path) -> Result<(usize, usize), String> {
         parse_shape(&self.eval(&format!("pelican_import(\"{}\")", r_path(path)))?)
@@ -127,6 +142,7 @@ impl Session {
 
 /// A path written inside an R string.
 fn r_path(p: &Path) -> String { p.display().to_string().replace('\\', "/").replace('"', "\\\"") }
+fn r_text(s: &str) -> String { s.replace('\\', "\\\\").replace('"', "\\\"") }
 
 fn parse_shape(out: &str) -> Result<(usize, usize), String> {
     let mut w = out.split_whitespace().map(|n| n.parse::<usize>());
@@ -256,5 +272,32 @@ mod tests {
             }
         }
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// Needs R: every named dataset stays in R and switching restores the selected one.
+    #[test]
+    #[ignore]
+    fn frames() {
+        let pin = crate::runtime::RPin::shipped().unwrap();
+        let root = crate::runtime::default_root();
+        let home = match crate::runtime::detect(&root, &pin) {
+            crate::runtime::RStatus::Found(_) => crate::runtime::r_home(&root, &pin.r_version),
+            _ => PathBuf::from("/Library/Frameworks/R.framework/Resources"),
+        };
+        let mut r = Session::start(&home, &private_library(&root, &pin.r_version)).unwrap();
+        let mut a = crate::data::example_cars();
+        r.push(&a).unwrap();
+        r.frame_store("cars").unwrap();
+        a.vars.truncate(2);
+        r.push(&a).unwrap();
+        r.frame_store("small").unwrap();
+        r.frame_copy("small", "copy").unwrap();
+        r.frame_change("cars").unwrap();
+        assert_eq!(r.shape().unwrap(), (7, 74));
+        r.frame_rename("copy", "renamed").unwrap();
+        r.frame_drop("small").unwrap();
+        assert!(r.frame_change("small").unwrap_err().contains("not found"));
+        r.frame_change("renamed").unwrap();
+        assert_eq!(r.pull().unwrap().vars.len(), 2);
     }
 }

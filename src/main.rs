@@ -1,4 +1,5 @@
 mod ai;
+mod ai_meta;
 mod bench;
 mod commands;
 mod data;
@@ -20,6 +21,7 @@ mod platform {
 mod packages;
 mod project;
 mod rbridge;
+mod registry;
 mod runtime;
 mod settings;
 mod setup_ui;
@@ -43,6 +45,8 @@ const TYPE_TINY: f32 = TYPE_CAPTION;
 /// Same as Pelican Down (ui.rs: top panel 34).
 /// Both side columns start at the same width (owner request).
 const SIDEBAR_WIDTH: f32 = 260.0;
+const SIDEBAR_ROW_GAP: f32 = 2.0;
+const SIDEBAR_CARD_GAP: f32 = 8.0;
 const TITLE_BAR_HEIGHT: f32 = 34.0;
 // 75% of the earlier 26/30 px, leaving a visible gap above and below.
 /// Title-bar controls are "tight" (pelican-down look::set_tight): 22 px.
@@ -83,9 +87,11 @@ struct App {
     ai_selected: usize,
     ai_prompt: String,
     ai_language: usize,
+    ai_privacy: ai::Privacy,
     ai_mode: bool,
     ai_status: String,
     ai_result: Option<Receiver<Result<String, String>>>,
+    registry: registry::Registry,
     show_ai: bool,
     last_graph: Option<Graph>,
     /// Open the Data Editor once the next command (a frame change) has run.
@@ -103,12 +109,13 @@ impl App {
         let (r_connected, r_status_detail) = test_rscript(&rscript_path);
         let ai_backends = ai::detect();
         let ai_status = detection_summary(&ai_backends);
+        let registry = registry::shipped().expect("embedded procedure registry must be valid");
         let mut a = App {
             interp: Interp::new(), log: vec![], history: vec![], hist_pos: None, input: String::new(), graph: None,
             show_browser: false, selected_var: None, var_filter: String::new(), screenshot, frame: 0, focus_cmd: true, theme: 1, show_settings: false, settings_section: 0, text_size: TYPE_CODE,
             rscript_path, r_connected, r_status_detail,
-            ai_backends, ai_selected: 0, ai_prompt: String::new(), ai_language: 0, ai_mode: false,
-            ai_status, ai_result: None, show_ai: false, last_graph: None, open_browser_next: false, renaming: None, settings_shown: false, setup: setup_ui::Setup::new(),
+            ai_backends, ai_selected: 0, ai_prompt: String::new(), ai_language: 0, ai_privacy: ai::Privacy::default(), ai_mode: false,
+            ai_status, ai_result: None, registry, show_ai: false, last_graph: None, open_browser_next: false, renaming: None, settings_shown: false, setup: setup_ui::Setup::new(),
         };
         if let Ok(dir) = std::env::current_dir() {
             if let Some(w) = project::check(&dir) { a.log.push((Kind::Err, w)); }
@@ -139,13 +146,14 @@ impl App {
             "██║     ███████╗███████╗██║╚██████╗██║  ██║██║ ╚████║",
             "╚═╝     ╚══════╝╚══════╝╚═╝ ╚═════╝╚═╝  ╚═╝╚═╝  ╚═══╝",
         ];
-        let info: [(&str, String); 9] = [
+        let info: [(&str, String); 10] = [
             ("Version", "Pelican Stats 1.0".into()),
             ("Purpose", "Statistics and data analysis".into()),
             ("Engine", engine),
             ("Add-ons", addons),
             ("Data", "none yet (type sysuse for an example)".into()),
             ("AI", ai),
+            ("Procedures", format!("{} ready", a.registry.procedures.len())),
             ("Commands", "Stata style; type help for the list".into()),
             ("Suite", "Pelican (with Pelican Down)".into()),
             ("", String::new()),
@@ -227,7 +235,8 @@ impl App {
         };
         if request.is_empty() { return; }
         let language = if self.ai_language == 0 { "Stata-style Pelican Stats command language" } else { "R" }.to_string();
-        let request = request.to_string();
+        let context = ai::dataset_context(&self.interp.ds, self.ai_privacy);
+        let request = format!("{request}\n\nUse only this dataset context; do not invent values.\n{context}");
         let (tx, rx) = mpsc::channel();
         std::thread::spawn(move || { let _ = tx.send(ai::generate(&backend, &request, &language)); });
         self.ai_result = Some(rx);
@@ -290,7 +299,11 @@ impl eframe::App for App {
                 ui.menu_button("File", |ui| {
                     if ui.button("Open data…").clicked() { ui.close_menu(); self.open_file(); }
                     if ui.button("Save data as…").clicked() { ui.close_menu(); self.save_file(); }
-                    if ui.button("Example dataset").clicked() { ui.close_menu(); self.submit("sysuse, clear".into()); }
+                    ui.menu_button("Example datasets", |ui| {
+                        for (name, title) in [("lowbwt", "Low birth weight study"), ("infert", "Infertility case-control"), ("auto", "Motor Trend cars (mtcars)"), ("iris", "Iris flowers")] {
+                            if ui.button(format!("{name}  —  {title}")).clicked() { ui.close_menu(); self.submit(format!("sysuse {name}")); }
+                        }
+                    });
                     if ui.button("Remember R versions in this folder").on_hover_text("Write pelican-project.json: R version and add-on snapshot, so a different runtime warns later").clicked() {
                         ui.close_menu();
                         let dir = std::env::current_dir().unwrap_or_default();
@@ -412,8 +425,6 @@ impl eframe::App for App {
             ui.horizontal(|ui| {
                 ui.label(RichText::new(std::env::current_dir().map(|p| p.display().to_string()).unwrap_or_default()).size(TYPE_SMALL));
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                    ui.label(RichText::new(format!("Datasets: {}   Vars: {}   Obs: {}{}", self.interp.frames.list(ds).len(), ds.vars.len(), ds.nobs(), if ds.changed { "   (modified)" } else { "" })).size(TYPE_SMALL));
-                    ui.separator();
                     let (text, tip, ok) = self.setup.status_line();
                     let col = if ok { pal(ui.ctx()).success } else { pal(ui.ctx()).quiet };
                     // same look as the title-bar buttons: framed card, 6 px corners, tight 22 px, padding 6 x 1
@@ -421,6 +432,8 @@ impl eframe::App for App {
                     let r = ui.add(egui::Button::new(RichText::new(text).size(TYPE_SMALL).color(col)).min_size(egui::vec2(0.0, TITLE_CONTROL_HEIGHT)))
                         .on_hover_cursor(egui::CursorIcon::PointingHand).on_hover_text(tip);
                     if r.clicked() { self.settings_section = 2; self.show_settings = true; }
+                    ui.separator();
+                    ui.label(RichText::new(format!("Datasets: {}   Vars: {}   Obs: {}{}", self.interp.frames.list(ds).len(), ds.vars.len(), ds.nobs(), if ds.changed { "   (modified)" } else { "" })).size(TYPE_SMALL));
                 });
             });
         });
@@ -480,6 +493,7 @@ impl eframe::App for App {
         egui::SidePanel::left("review").exact_width(SIDEBAR_WIDTH).resizable(false).show_separator_line(false).frame(egui::Frame::NONE.fill(look::of(ctx.style().visuals.dark_mode).page).inner_margin(egui::Margin { left: 8, right: 8, top: 8, bottom: 8 })).show(ctx, |ui| {
             let mut run: Vec<String> = vec![];
             let column = ui.available_height();
+            ui.spacing_mut().item_spacing.y = SIDEBAR_ROW_GAP;
             // M3: Datasets panel. Every dataset in memory as a tree, the active one first (bold);
             // expand to see its variables. Double-click a name to make it active (recorded as a command).
             let mut insert = None;
@@ -487,7 +501,6 @@ impl eframe::App for App {
                 look::caption(ui, "Data");
                 ui.spacing_mut().scroll = egui::style::ScrollStyle::thin();
                 egui::ScrollArea::vertical().id_salt("datasets").auto_shrink([false, true]).max_height((column * 0.4 - 40.0).max(60.0)).show(ui, |ui| {
-                    ui.spacing_mut().item_spacing.y = 0.0;
                     let lp = look::of(ui.visuals().dark_mode);
                     let list = self.interp.frames.list(&self.interp.ds);
                     if list.is_empty() { look::quiet(ui, "None yet. Type sysuse, or Open a file."); }
@@ -500,7 +513,8 @@ impl eframe::App for App {
                         let w = ui.available_width();
                         let (row, resp) = ui.allocate_exact_size(egui::vec2(w, 26.0), egui::Sense::click());
                         let hot = ui.rect_contains_pointer(row);
-                        if on { ui.painter().rect_filled(row, 6.0, lp.sel); } else if hot { ui.painter().rect_filled(row, 6.0, lp.hover); }
+                        let selected = on && self.selected_var.is_none();
+                        if selected { ui.painter().rect_filled(row, 6.0, lp.sel); } else if hot { ui.painter().rect_filled(row, 6.0, lp.hover); }
                         let arrow = egui::Rect::from_center_size(row.left_center() + egui::vec2(10.0, 0.0), egui::vec2(18.0, 22.0));
                         if ui.interact(arrow, id.with("arrow"), egui::Sense::click()).clicked() { st.toggle(ui); }
                         look::glyph(ui.painter(), arrow.center(), if st.is_open() { "Down" } else { "Right" }, lp.quiet);
@@ -516,10 +530,12 @@ impl eframe::App for App {
                             }
                         } else {
                             let name_font = if on { bold(TYPE_BODY) } else { FontId::proportional(TYPE_BODY) };
-                            ui.painter().text(row.left_center() + egui::vec2(22.0, 0.0), egui::Align2::LEFT_CENTER, name, name_font, if on { pl.txt } else { pl.quiet });
+                            let name_pos = row.left_center() + egui::vec2(22.0, 0.0);
+                            let name_width = ui.painter().layout_no_wrap(name.to_string(), name_font.clone(), pl.txt).size().x;
+                            ui.painter().text(name_pos, egui::Align2::LEFT_CENTER, name, name_font, if on { pl.txt } else { pl.quiet });
+                            let size = format!("[{}x{}]", d.nobs(), d.vars.len()); // rows x columns, as R prints dim()
+                            ui.painter().text(name_pos + egui::vec2(name_width + 6.0, 0.0), egui::Align2::LEFT_CENTER, size, FontId::proportional(TYPE_SMALL), pl.quiet);
                         }
-                        let size = format!("[{}x{}]", d.nobs(), d.vars.len()); // rows x columns, as R prints dim()
-                        ui.painter().text(egui::pos2(row.left() + w * 0.45, row.center().y), egui::Align2::LEFT_CENTER, size, FontId::proportional(TYPE_SMALL), pl.quiet);
                         // icon buttons, right to left: table (always), then delete, save, rename (on hover)
                         let mut x = row.right() - 14.0;
                         let mut icon = |ui: &mut egui::Ui, key: &str, tip: &str, draw: &dyn Fn(&egui::Painter, egui::Pos2, egui::Color32)| -> bool {
@@ -554,7 +570,10 @@ impl eframe::App for App {
                             }
                         }
                         let resp = resp.on_hover_text(if on { format!("{}\n(active)", d.label) } else { format!("{}\nClick to make it active", d.label) });
-                        if !on && resp.clicked() && !renaming { run.push(format!("frame change {name}")); }
+                        if resp.clicked() && !renaming {
+                            self.selected_var = None; // Properties shows this dataset
+                            if !on { run.push(format!("frame change {name}")); }
+                        }
                         st.store(ui.ctx());
                         // variables: name | first values | type [n]
                         st.show_body_unindented(ui, |ui| {
@@ -578,7 +597,7 @@ impl eframe::App for App {
                 });
             });
             if let Some(n) = insert { if !self.input.is_empty() && !self.input.ends_with(' ') { self.input.push(' '); } self.input.push_str(&n); self.input.push(' '); self.focus_cmd = true; }
-            ui.add_space(8.0);
+            ui.add_space(SIDEBAR_CARD_GAP);
             look::card(ui, |ui| {
             ui.set_min_height(ui.available_height());
             look::caption(ui, "History");
@@ -595,16 +614,17 @@ impl eframe::App for App {
 
         // ---------- Variables + Properties ----------
         egui::SidePanel::right("vars").exact_width(SIDEBAR_WIDTH).resizable(false).show_separator_line(false).frame(egui::Frame::NONE.fill(look::of(ctx.style().visuals.dark_mode).page).inner_margin(egui::Margin { left: 8, right: 8, top: 8, bottom: 8 })).show(ctx, |ui| {
+            const KEY_WIDTH: f32 = 88.0;
             let mut add = None;
             ui.set_max_width(ui.available_width()); // nothing wider than the column; long text is cut
             // compact rows (Pelican Down `fact` rows are 21 px), and each card scrolls on its own
-            ui.spacing_mut().item_spacing.y = 2.0;
+            ui.spacing_mut().item_spacing.y = SIDEBAR_ROW_GAP;
             ui.spacing_mut().interact_size.y = 20.0;
             let column = ui.available_height();
             look::card(ui, |ui| {
             // title row: "Variables" on the left, the filter box on the right
             ui.horizontal(|ui| {
-                look::caption(ui, "Variables");
+                look::caption(ui, &format!("Variables ({})", self.interp.ds.vars.len()));
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                     ui.add(egui::TextEdit::singleline(&mut self.var_filter).hint_text("Filter ...").desired_width(ui.available_width().min(130.0)));
                 });
@@ -612,13 +632,17 @@ impl eframe::App for App {
             let ds = &self.interp.ds;
             ui.spacing_mut().scroll = egui::style::ScrollStyle::thin();
             egui::ScrollArea::vertical().id_salt("vl").auto_shrink([false, true]).max_height((column * 0.5 - 90.0).max(80.0)).show(ui, |ui| {
-                egui::Grid::new("vg").striped(true).spacing([12.0, 2.0]).num_columns(2).min_col_width(60.0).max_col_width(150.0).show(ui, |ui| {
-                    ui.label(RichText::new("Name").font(bold(TYPE_SMALL)));
+                egui::Grid::new("vg").striped(true).spacing([8.0, SIDEBAR_ROW_GAP]).num_columns(2).min_col_width(0.0).show(ui, |ui| {
+                    ui.allocate_ui_with_layout(egui::vec2(KEY_WIDTH, 20.0), egui::Layout::left_to_right(egui::Align::Center), |ui| {
+                        ui.label(RichText::new("Name").font(bold(TYPE_SMALL)));
+                    });
                     ui.label(RichText::new("Label").font(bold(TYPE_SMALL)));
                     ui.end_row();
                     for (i, v) in ds.vars.iter().enumerate() {
                         if !self.var_filter.is_empty() && !v.name.contains(&self.var_filter) && !v.label.to_lowercase().contains(&self.var_filter.to_lowercase()) { continue; }
-                        let r = ui.selectable_label(self.selected_var == Some(i), &v.name);
+                        let r = ui.allocate_ui_with_layout(egui::vec2(KEY_WIDTH, 20.0), egui::Layout::left_to_right(egui::Align::Center), |ui| {
+                            ui.selectable_label(self.selected_var == Some(i), &v.name)
+                        }).inner;
                         if r.clicked() { self.selected_var = Some(i); }
                         if r.double_clicked() { add = Some(v.name.clone()); }
                         ui.add(egui::Label::new(RichText::new(&v.label).color(pl.quiet)).truncate()).on_hover_text(&v.label);
@@ -628,31 +652,30 @@ impl eframe::App for App {
             });
             });
             if let Some(n) = add { if !self.input.is_empty() && !self.input.ends_with(' ') { self.input.push(' '); } self.input.push_str(&n); self.input.push(' '); self.focus_cmd = true; }
-            ui.add_space(8.0);
+            ui.add_space(SIDEBAR_CARD_GAP);
             look::card(ui, |ui| {
             ui.set_min_height(ui.available_height());
-            look::caption(ui, "Properties");
-            egui::ScrollArea::vertical().id_salt("props-scroll").auto_shrink([false, false]).max_height(ui.available_height()).show(ui, |ui| {
-            // "Variable" shows the clicked variable; until one is clicked, a quiet hint instead of an
-            // empty bold heading. "Data" is the active dataset. Both headings are small quiet captions.
             let ds = &self.interp.ds;
-            let sub = |ui: &mut egui::Ui, t: &str| { ui.add_space(4.0); ui.label(RichText::new(t).size(TYPE_SMALL).strong().color(pl.quiet)); };
-            sub(ui, "Variable");
-            match self.selected_var.and_then(|i| ds.vars.get(i)) {
-                Some(v) => {
-                    egui::Grid::new("props-var").num_columns(2).spacing([12.0, 4.0]).max_col_width(150.0).show(ui, |ui| {
-                        for (k, val) in [("Name", v.name.clone()), ("Label", v.label.clone()), ("Type", v.type_name()), ("Format", if v.is_str() { "%s".into() } else { "%9.0g".into() })] {
-                            ui.label(k); ui.add(egui::Label::new(val.as_str()).truncate()).on_hover_text(val.as_str()); ui.end_row();
-                        }
+            let (kind, name, rows): (&str, String, Vec<(&str, String)>) = match self.selected_var.and_then(|i| ds.vars.get(i)) {
+                Some(v) => ("Variable", v.name.clone(), vec![("Label", v.label.clone()), ("Type", v.type_name()), ("Format", if v.is_str() { "%s".into() } else { "%9.0g".into() })]),
+                None => ("Data", self.interp.frames.active.clone(), vec![("Source", ds.path.clone()), ("Label", ds.label.clone()), ("Variables", ds.vars.len().to_string()), ("Observations", ds.nobs().to_string())]),
+            };
+            look::caption(ui, &format!("Properties: {kind}"));
+            ui.label(RichText::new(name).size(TYPE_SMALL).strong().color(pl.quiet));
+            egui::ScrollArea::vertical().id_salt("props-scroll").auto_shrink([false, false]).max_height(ui.available_height()).show(ui, |ui| {
+            // One thing at a time: the clicked variable, or else the active dataset (clicking a
+            // dataset in the Data panel shows it here). Long values wrap to four lines, then "…".
+            egui::Grid::new("props").num_columns(2).spacing([8.0, SIDEBAR_ROW_GAP]).show(ui, |ui| {
+                let value_w = SIDEBAR_WIDTH - 150.0; // the value column inside the card
+                for (k, val) in rows {
+                    ui.allocate_ui_with_layout(egui::vec2(KEY_WIDTH, 20.0), egui::Layout::left_to_right(egui::Align::Center), |ui| {
+                        ui.label(k);
                     });
-                }
-                None => { look::quiet(ui, "Click a variable to see its details."); }
-            }
-            ui.add_space(6.0);
-            sub(ui, "Data");
-            egui::Grid::new("props").num_columns(2).spacing([12.0, 4.0]).max_col_width(150.0).show(ui, |ui| {
-                for (k, val) in [("Source", ds.path.clone()), ("Label", ds.label.clone()), ("Variables", ds.vars.len().to_string()), ("Observations", ds.nobs().to_string())] {
-                    ui.label(k); ui.add(egui::Label::new(val.as_str()).truncate()).on_hover_text(val.as_str()); ui.end_row();
+                    let mut job = egui::text::LayoutJob::simple(val.clone(), FontId::proportional(TYPE_BODY), pl.txt, value_w);
+                    job.wrap.max_rows = 4;
+                    job.wrap.break_anywhere = false;
+                    ui.add(egui::Label::new(job).wrap()).on_hover_text(val);
+                    ui.end_row();
                 }
             });
             });
