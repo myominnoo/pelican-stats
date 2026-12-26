@@ -83,8 +83,7 @@ pub struct Interp {
     /// set up; then the built-in maths answers instead.
     r: Option<crate::rbridge::Session>,
     r_tried: bool,
-    /// R holds exactly the data the app shows (loaded through R and not changed since), with its
-    /// Stata/SPSS labels; then R's copy is used as is instead of being replaced.
+    /// R holds the active dataset, with its Stata/SPSS labels; `ds.stale` says it was edited since.
     r_in_sync: bool,
 }
 
@@ -141,13 +140,12 @@ impl Interp {
 
     /// The private R with the current data in it, or None (not installed, or failed to start).
     fn r_with_data(&mut self) -> Option<&mut crate::rbridge::Session> {
-        let fresh = self.r_in_sync && !self.ds.changed;
+        let fresh = self.r_in_sync && !self.ds.stale;
         self.r_session()?;
         if !fresh {
-            let ds = &self.ds;
-            if self.r.as_mut()?.push(ds).is_err() { return None; }
+            if self.r.as_mut()?.push(&self.ds, self.r_in_sync).is_err() { return None; }
             self.r_in_sync = true;
-            self.ds.changed = false;
+            self.ds.stale = false;
         }
         self.r.as_mut()
     }
@@ -290,13 +288,20 @@ impl Interp {
                     } else { self.r_in_sync = false; }
                     t(format!("(dataset {} is now active)", self.frames.active));
                 }
-                "drop" => { let name = arg(1)?; self.frames.drop(name)?; if let Some(r) = self.r.as_mut() { r.frame_drop(name)?; } }
-                "rename" => { let (old, new) = (arg(1)?, arg(2)?); self.frames.rename(old, new)?; if let Some(r) = self.r.as_mut() { r.frame_rename(old, new)?; } }
-                "copy" => { let (from, to) = (arg(1)?, arg(2)?); self.frames.copy(&self.ds, from, to)?; if let Some(r) = self.r.as_mut() { r.frame_copy(from, to)?; } }
+                "drop" => { let name = arg(1)?; self.frames.drop(name)?; if let Some(r) = self.r.as_mut() { let _ = r.frame_drop(name); } }
+                "rename" => { let (old, new) = (arg(1)?, arg(2)?); self.frames.rename(old, new)?; if let Some(r) = self.r.as_mut() { let _ = r.frame_rename(old, new); } }
+                "copy" => {
+                    let (from, to) = (arg(1)?, arg(2)?);
+                    self.frames.copy(&self.ds, from, to)?;
+                    // R must have the latest edits before it copies the active dataset
+                    if from == self.frames.active && self.r.is_some() { self.r_store_active(); }
+                    if let Some(r) = self.r.as_mut() { let _ = r.frame_copy(from, to); }
+                }
                 other => return Err(format!("frame {other}: unknown; use list, change, drop, rename or copy")),
             }
         } else if c == "clear" {
             self.ds = Dataset::default();
+            self.frames.forget_active();
             self.r_in_sync = false;
         } else if is("describe", 1) {
             self.need_data()?;
@@ -449,7 +454,7 @@ impl Interp {
             if c == "replace" {
                 let i = self.ds.vars.iter().position(|v| v.name == name).ok_or(format!("variable {name} not found"))?;
                 let mut changed = 0; let mut to_missing = 0;
-                match &mut self.ds.vars[i].col {
+                match std::sync::Arc::make_mut(&mut self.ds.vars[i].col) {
                     Col::Num(x) => for r in 0..n { if m[r] { let v = vals[r].clone(); if matches!(v, Value::Str(_)) { return Err("type mismatch".into()); } if !(x[r] == v.num() || x[r].is_nan() && v.num().is_nan()) { changed += 1; if v.num().is_nan() { to_missing += 1; } } x[r] = v.num(); } },
                     Col::Str(x) => for r in 0..n { if m[r] { if let Value::Str(s) = &vals[r] { if &x[r] != s { changed += 1; } x[r] = s.clone(); } else { return Err("type mismatch".into()); } } },
                 }
@@ -466,10 +471,10 @@ impl Interp {
                     Col::Num((0..n).map(|r| if m[r] { vals[r].num() } else { f64::NAN }).collect())
                 };
                 let miss = match &col { Col::Num(x) => x.iter().filter(|v| v.is_nan()).count(), Col::Str(x) => x.iter().filter(|v| v.is_empty()).count() };
-                self.ds.vars.push(Var { name, label: String::new(), col });
+                self.ds.vars.push(Var { name, label: String::new(), col: col.into() });
                 if miss > 0 { t(format!("({miss} missing value{} generated)", if miss == 1 { "" } else { "s" })); }
             }
-            self.ds.changed = true;
+            self.ds.touch();
         } else if c == "drop" || c == "keep" {
             self.need_data()?;
             if p.ifexp.is_some() || p.inr.is_some() {
@@ -484,13 +489,13 @@ impl Interp {
                 let mut k = 0;
                 self.ds.vars.retain(|_| { k += 1; vl.contains(&(k - 1)) == (c == "keep") });
             }
-            self.ds.changed = true;
+            self.ds.touch();
         } else if is("rename", 3) {
             let [a, b] = p.args.as_slice() else { return Err("syntax: rename old new".into()) };
             let i = self.ds.find(a).ok_or(format!("variable {a} not found"))?;
             if !valid_name(b) || self.ds.find(b).is_some_and(|j| self.ds.vars[j].name == *b) { return Err(format!("{b} invalid or already defined")); }
             self.ds.vars[i].name = b.clone();
-            self.ds.changed = true;
+            self.ds.touch();
         } else if c.starts_with("lab") {
             if p.args.first().is_some_and(|a| a.starts_with("var")) {
                 let v = p.args.get(1).ok_or("varname required")?;
@@ -500,7 +505,7 @@ impl Interp {
             } else if p.args.first().is_some_and(|a| a.starts_with("data")) {
                 self.ds.label = p.rest.splitn(2, ' ').nth(1).unwrap_or("").trim().trim_matches('"').to_string();
             } else { return Err("supported: label variable, label data".into()); }
-            self.ds.changed = true;
+            self.ds.touch();
         } else if c == "sort" || c == "gsort" {
             let mut keys = vec![];
             for a in &p.args {
@@ -511,7 +516,7 @@ impl Interp {
             let ds = &self.ds;
             idx.sort_by(|&a, &b| {
                 for &(k, d) in &keys {
-                    let o = match &ds.vars[k].col {
+                    let o = match &*ds.vars[k].col {
                         Col::Num(x) => { let (p, q) = (if x[a].is_nan() { f64::INFINITY } else { x[a] }, if x[b].is_nan() { f64::INFINITY } else { x[b] }); p.partial_cmp(&q).unwrap() }
                         Col::Str(x) => x[a].cmp(&x[b]),
                     };
@@ -521,7 +526,7 @@ impl Interp {
                 std::cmp::Ordering::Equal
             });
             self.ds.reorder(&idx);
-            self.ds.changed = true;
+            self.ds.touch();
         } else if is("display", 2) {
             let e = expr::parse(&p.rest, &self.ds)?;
             match expr::eval(&e, &self.ds, 0)? { Value::Num(x) => t(fmt_g(x)), Value::Str(s) => t(s) }
@@ -533,12 +538,14 @@ impl Interp {
             if n < cur { return Err(format!("observation number out of range; currently {cur}")); }
             if self.ds.vars.is_empty() {
                 self.ds = Dataset { path: "untitled.csv".into(), ..Default::default() };
-                self.ds.vars.push(Var { name: "id".into(), label: "Observation number".into(), col: Col::Num(vec![]) });
+                self.frames.name_active("untitled");
+                self.r_in_sync = false;
+                self.ds.vars.push(Var { name: "id".into(), label: "Observation number".into(), col: Col::Num(vec![]).into() });
             }
-            for v in &mut self.ds.vars { match &mut v.col { Col::Num(x) => x.resize(n, f64::NAN), Col::Str(x) => x.resize(n, String::new()) } }
+            for v in &mut self.ds.vars { match std::sync::Arc::make_mut(&mut v.col) { Col::Num(x) => x.resize(n, f64::NAN), Col::Str(x) => x.resize(n, String::new()) } }
             let is_id = self.ds.vars[0].name == "id";
-            if let Col::Num(x) = &mut self.ds.vars[0].col { if is_id { for (i, v) in x.iter_mut().enumerate() { *v = i as f64 + 1.0; } } }
-            self.ds.changed = true;
+            if let Col::Num(x) = std::sync::Arc::make_mut(&mut self.ds.vars[0].col) { if is_id { for (i, v) in x.iter_mut().enumerate() { *v = i as f64 + 1.0; } } }
+            self.ds.touch();
             t(format!("number of observations (_N)  was {cur}, now {n}")); // sub_1008bc420
         } else if is("histogram", 4) {
             self.need_data()?;
@@ -578,7 +585,7 @@ impl Interp {
         let mut counts: Vec<(String, f64, usize)> = vec![];
         for r in 0..self.ds.nobs() {
             if !m[r] { continue; }
-            let (key, sk) = match &v.col { Col::Num(x) => { if x[r].is_nan() { continue; } (fmt_g(x[r]), x[r]) } Col::Str(x) => { if x[r].is_empty() { continue; } (x[r].clone(), 0.0) } };
+            let (key, sk) = match &*v.col { Col::Num(x) => { if x[r].is_nan() { continue; } (fmt_g(x[r]), x[r]) } Col::Str(x) => { if x[r].is_empty() { continue; } (x[r].clone(), 0.0) } };
             match counts.iter_mut().find(|c| c.0 == key) { Some(c) => c.2 += 1, None => counts.push((key, sk, 1)) }
         }
         if v.is_str() { counts.sort_by(|a, b| a.0.cmp(&b.0)); } else { counts.sort_by(|a, b| a.1.partial_cmp(&b.1).unwrap()); }
@@ -599,7 +606,7 @@ impl Interp {
 
     fn tab2(&self, a: usize, b: usize, m: &[bool], chi: bool, lr: bool, t: &mut impl FnMut(String)) {
         let key = |i: usize, r: usize| -> Option<(String, f64)> {
-            match &self.ds.vars[i].col { Col::Num(x) => if x[r].is_nan() { None } else { Some((fmt_g(x[r]), x[r])) }, Col::Str(x) => if x[r].is_empty() { None } else { Some((x[r].clone(), 0.0)) } }
+            match &*self.ds.vars[i].col { Col::Num(x) => if x[r].is_nan() { None } else { Some((fmt_g(x[r]), x[r])) }, Col::Str(x) => if x[r].is_empty() { None } else { Some((x[r].clone(), 0.0)) } }
         };
         let levels = |i: usize| {
             let mut l: Vec<(String, f64)> = vec![];
@@ -932,8 +939,8 @@ pub const HELP: &str = "Commands (abbreviations work, e.g. su, tab, reg):
   sysuse [lowbwt|infert|auto|iris]  load an example (auto = mtcars, iris); stays with the others
   sysuse dir                list the example datasets
   frame list · frame change name · frame copy from to · frame rename old new · frame drop name
-  use \"file.csv\" [, clear]  load a CSV file (use with no file opens a picker)
-  save \"file.csv\" [, replace]   save the data as CSV
+  use \"file\"                open .dta .csv .xlsx .sav .rds and more (use with no file opens a picker)
+  save \"file\" [, replace]   save; the file type follows the ending: .dta .csv .xlsx .sav .rds
   describe [varlist]        list variables, types and labels
   summarize [varlist] [if] [in] [, detail]
   list [varlist] [if] [in]  show observations
@@ -959,6 +966,41 @@ fn g8(x: f64) -> String { if (x - x.round()).abs() < 1e-9 { format!("{}", x.roun
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn run(it: &mut Interp, line: &str) -> String {
+        let o = it.run(line);
+        for (k, l) in &o.lines { assert!(*k != Kind::Err, "{line}: {l}"); }
+        o.lines.iter().skip(1).map(|l| l.1.as_str()).collect::<Vec<_>>().join("\n")
+    }
+
+    /// Needs the private R: edits, names, labels and text codes survive the trips to R and back.
+    #[test]
+    #[ignore]
+    fn edits_reach_r() {
+        let mut it = Interp::new();
+        run(&mut it, "sysuse");
+        run(&mut it, "replace age = 99 in 1");
+        run(&mut it, "summarize age");
+        assert!(it.ds.changed, "a command does not hide unsaved changes");
+        run(&mut it, "frame copy lowbwt two");
+        run(&mut it, "frame change two");
+        assert_eq!(it.ds.vars[it.ds.find("age").unwrap()].value(0).num(), 99.0, "the copy has the edit");
+        let info = it.r_with_data().unwrap().varinfo().unwrap();
+        assert_eq!(info.iter().find(|v| v.0 == "smoke").unwrap().2, 2, "value labels kept after an edit");
+        // names with capitals, dots and spaces; text codes with leading zeros; line breaks in text
+        let f = std::env::temp_dir().join(format!("pelican-names-{}.rds", std::process::id()));
+        it.r_session().unwrap().eval(&format!("saveRDS(data.frame(Age = c(20, 1/3), `my var` = 1:2, code = c('007', 'a\\nb'), day = as.Date('2024-01-02') + 0:1, check.names = FALSE), '{}')", f.display())).unwrap();
+        run(&mut it, &format!("use \"{}\"", f.display()));
+        assert_eq!(it.ds.vars.iter().map(|v| v.name.as_str()).collect::<Vec<_>>(), ["Age", "my_var", "code", "day"]);
+        assert_eq!(it.ds.vars[0].value(1).num(), 1.0 / 3.0, "all digits kept");
+        assert_eq!(it.ds.vars[2].cell(1), "a\nb");
+        assert!(run(&mut it, "summarize Age").contains(" 2 "));
+        run(&mut it, "generate z = Age * 2");
+        run(&mut it, "summarize z");
+        let r = it.r_with_data().unwrap();
+        assert_eq!(r.eval("cat(pelican_data$code[1], class(pelican_data$day))").unwrap(), "007 Date\n");
+        let _ = std::fs::remove_file(&f);
+    }
 
     #[test]
     fn binary_logit_and_logistic_produce_estimation_tables() {

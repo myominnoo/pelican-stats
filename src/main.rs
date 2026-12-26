@@ -209,14 +209,12 @@ impl App {
     }
 
     fn open_file(&mut self) {
-        if let Some(p) = rfd::FileDialog::new().add_filter("Data (CSV)", &["csv", "tsv", "txt"]).pick_file() {
-            self.submit(format!("use \"{}\", clear", p.display()));
+        if let Some(p) = rfd::FileDialog::new().add_filter("Data", &["dta", "csv", "tsv", "txt", "xlsx", "xls", "sav", "sas7bdat", "rds"]).pick_file() {
+            self.submit(format!("use \"{}\"", p.display()));
         }
     }
     fn save_file(&mut self) {
-        if let Some(p) = rfd::FileDialog::new().add_filter("CSV", &["csv"]).set_file_name("data.csv").save_file() {
-            self.submit(format!("save \"{}\", replace", p.display()));
-        }
+        if let Some(c) = save_command(&format!("{}.dta", if self.interp.frames.active.is_empty() { "data" } else { &self.interp.frames.active })) { self.submit(c); }
     }
 
     fn detect_ai(&mut self) {
@@ -392,8 +390,8 @@ impl eframe::App for App {
             ui.horizontal(|ui| {
                 ui.spacing_mut().item_spacing.x = 6.0;
                 for (k, icon, t, tip, on) in [
-                    (0, "Folder", "Open", "Open a CSV data file", true),
-                    (1, "Lower", "Save", "Save data as CSV", has_data),
+                    (0, "Folder", "Open", "Open a data file: Stata, CSV, Excel, SPSS, SAS or R", true),
+                    (1, "Lower", "Save", "Save the data: Stata, CSV, Excel, SPSS or R", has_data),
                     (2, "Speed", "Graph", "Show the last graph", self.last_graph.is_some()),
                     (3, "Types", "Data Editor", "Browse the data", has_data),
                     (4, "Info", "Describe", "Describe the dataset", has_data),
@@ -559,9 +557,9 @@ impl eframe::App for App {
                             }
                             if icon(ui, "save", "Save as a file (.dta, .csv, .xlsx, .sav, .rds)", &icon_floppy) {
                                 let base = if d.path.contains('.') && !d.path.contains("(example)") { std::path::Path::new(&d.path).file_name().and_then(|f| f.to_str()).unwrap_or(name).to_string() } else { format!("{name}.dta") };
-                                if let Some(f) = rfd::FileDialog::new().set_file_name(&base).add_filter("Stata", &["dta"]).add_filter("CSV", &["csv"]).add_filter("Excel", &["xlsx"]).add_filter("SPSS", &["sav"]).add_filter("R", &["rds"]).save_file() {
+                                if let Some(c) = save_command(&base) {
                                     if !on { run.push(format!("frame change {name}")); }
-                                    run.push(format!("save \"{}\", replace", f.display()));
+                                    run.push(c);
                                 }
                             }
                             if icon(ui, "rename", "Rename", &icon_pencil) { self.renaming = Some((name.to_string(), name.to_string())); }
@@ -750,6 +748,12 @@ impl eframe::App for App {
             if !open { self.graph = None; }
         }
     }
+}
+
+/// Ask where to save; the `save` command for the chosen file.
+fn save_command(name: &str) -> Option<String> {
+    rfd::FileDialog::new().set_file_name(name).add_filter("Stata", &["dta"]).add_filter("CSV", &["csv"]).add_filter("Excel", &["xlsx"]).add_filter("SPSS", &["sav"]).add_filter("R", &["rds"])
+        .save_file().map(|f| format!("save \"{}\", replace", f.display()))
 }
 
 fn r_code(command: &str) -> Option<&str> {

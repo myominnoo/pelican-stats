@@ -17,7 +17,7 @@ pub fn describe(data: &Dataset) -> String {
 }
 
 fn summary(var: &Var) -> String {
-    match &var.col {
+    match &*var.col {
         Col::Num(values) => {
             let present: Vec<f64> = values.iter().copied().filter(|value| !value.is_nan()).collect();
             let mut parts = vec![format!("count={}", count(present.len()))];
@@ -68,7 +68,7 @@ fn is_identifier_or_birth_date(var: &Var) -> bool {
 #[cfg(test)]
 #[test]
 fn privacy_rules() {
-    let var = |name: &str, label: &str, col: Col| Var { name: name.into(), label: label.into(), col };
+    let var = |name: &str, label: &str, col: Col| Var { name: name.into(), label: label.into(), col: col.into() };
     let data = Dataset {
         vars: vec![
             var("patient_id", "Patient identifier", Col::Num(vec![10., 20., 30., 40., 50., 60.])),

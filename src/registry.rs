@@ -107,7 +107,7 @@ pub fn validate_args<'a>(registry: &'a Registry, selected: &Selection, data: &Da
             CheckType::Numeric => {
                 for name in checked_names(procedure, selected, check)? {
                     let var = find_variable(data, name)?;
-                    if !matches!(var.col, Col::Num(_)) { return Err(format!("Variable {name:?} must be numeric.")); }
+                    if !matches!(*var.col, Col::Num(_)) { return Err(format!("Variable {name:?} must be numeric.")); }
                 }
             }
             CheckType::Categorical => {
@@ -150,7 +150,7 @@ fn check_observations(procedure: &Procedure, selected: &Selection, data: &Datase
             }
         }
     }
-    let complete = (0..data.nobs()).filter(|&row| indexes.iter().all(|&index| match &data.vars[index].col {
+    let complete = (0..data.nobs()).filter(|&row| indexes.iter().all(|&index| match &*data.vars[index].col {
         Col::Num(values) => !values[row].is_nan(), Col::Str(values) => !values[row].is_empty(),
     })).count();
     let no_constant = selected.arguments.get("noconstant").and_then(Value::as_bool).unwrap_or(false);
@@ -192,9 +192,9 @@ mod tests {
     fn validate_args() {
         use crate::data::{Col, Dataset, Var};
         let data = Dataset { vars: vec![
-            Var { name: "price".into(), label: String::new(), col: Col::Num(vec![1., 2., 3., 4.]) },
-            Var { name: "weight".into(), label: String::new(), col: Col::Num(vec![2., 3., 4., 5.]) },
-            Var { name: "make".into(), label: String::new(), col: Col::Str(vec!["a".into(), "b".into(), "c".into(), "d".into()]) },
+            Var { name: "price".into(), label: String::new(), col: Col::Num(vec![1., 2., 3., 4.]).into() },
+            Var { name: "weight".into(), label: String::new(), col: Col::Num(vec![2., 3., 4., 5.]).into() },
+            Var { name: "make".into(), label: String::new(), col: Col::Str(vec!["a".into(), "b".into(), "c".into(), "d".into()]).into() },
         ], ..Default::default() };
         let registry = shipped().unwrap();
         let valid = selection(r#"{"procedure":"regress","arguments":{"outcome":"price","predictors":["weight"]}}"#).unwrap();

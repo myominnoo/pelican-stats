@@ -51,13 +51,26 @@ impl Frames {
     fn find(&self, name: &str) -> Option<usize> { self.others.iter().position(|(n, _)| n == name) }
     fn exists(&self, name: &str) -> bool { name == self.active || self.find(name).is_some() }
 
+    /// The active dataset was cleared: its name goes too.
+    pub fn forget_active(&mut self) {
+        let old = std::mem::take(&mut self.active);
+        self.order.retain(|n| *n != old);
+    }
+    /// Name an active dataset that has none yet (made with `set obs`).
+    pub fn name_active(&mut self, base: &str) {
+        if !self.active.is_empty() { return; }
+        self.active = self.unique(base);
+        self.order.push(self.active.clone());
+    }
+
     /// Make `name` the active dataset (M2).
     pub fn change(&mut self, active: &mut Dataset, name: &str) -> Result<(), String> {
         if name == self.active { return Ok(()); }
         let i = self.find(name).ok_or_else(|| format!("dataset {name} not found"))?;
         let (n, d) = self.others.remove(i);
         let old = std::mem::replace(active, d);
-        self.others.insert(0, (std::mem::replace(&mut self.active, n), old));
+        let old_name = std::mem::replace(&mut self.active, n);
+        if !old_name.is_empty() { self.others.insert(0, (old_name, old)); }
         Ok(())
     }
     /// Remove a dataset that is not active (like Stata, the active one can't be dropped).

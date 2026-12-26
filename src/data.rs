@@ -1,6 +1,7 @@
 // Dataset storage, CSV I/O, statistics helpers.
 use crate::expr::Value;
-use std::cell::Cell;
+use std::sync::Arc;
+use std::sync::atomic::{AtomicU64, Ordering};
 
 #[derive(Clone)]
 pub enum Col {
@@ -12,20 +13,21 @@ pub enum Col {
 pub struct Var {
     pub name: String,
     pub label: String,
-    pub col: Col,
+    /// Shared, so copying a dataset is cheap; `Arc::make_mut` copies a column only when it is edited.
+    pub col: Arc<Col>,
 }
 impl Var {
     pub fn value(&self, r: usize) -> Value {
-        match &self.col {
+        match &*self.col {
             Col::Num(v) => Value::Num(v[r]),
             Col::Str(v) => Value::Str(v[r].clone()),
         }
     }
     pub fn is_str(&self) -> bool {
-        matches!(self.col, Col::Str(_))
+        matches!(*self.col, Col::Str(_))
     }
     pub fn type_name(&self) -> String {
-        match &self.col {
+        match &*self.col {
             // Stata storage types (owner: Stata names, R underneath). Whole numbers get the smallest
             // Stata integer type that holds them; others are double (R keeps every number as double).
             Col::Num(v) => {
@@ -37,13 +39,13 @@ impl Var {
         }
     }
     pub fn cell(&self, r: usize) -> String {
-        match &self.col {
+        match &*self.col {
             Col::Num(v) => fmt_g(v[r]),
             Col::Str(v) => v[r].clone(),
         }
     }
     pub fn nums(&self) -> Option<&Vec<f64>> {
-        if let Col::Num(v) = &self.col { Some(v) } else { None }
+        if let Col::Num(v) = &*self.col { Some(v) } else { None }
     }
 }
 
@@ -52,12 +54,17 @@ pub struct Dataset {
     pub vars: Vec<Var>,
     pub label: String,
     pub path: String,
+    /// Edited since it was opened or saved.
     pub changed: bool,
+    /// Edited since R last had this copy.
+    pub stale: bool,
 }
 
 impl Dataset {
+    /// Call after every edit: the file and R's copy are now out of date.
+    pub fn touch(&mut self) { self.changed = true; self.stale = true; }
     pub fn nobs(&self) -> usize {
-        self.vars.first().map(|v| match &v.col { Col::Num(x) => x.len(), Col::Str(x) => x.len() }).unwrap_or(0)
+        self.vars.first().map(|v| match &*v.col { Col::Num(x) => x.len(), Col::Str(x) => x.len() }).unwrap_or(0)
     }
     /// Exact name, or unique unambiguous abbreviation (Stata allows abbreviations).
     pub fn find(&self, name: &str) -> Option<usize> {
@@ -94,7 +101,7 @@ impl Dataset {
     }
     pub fn keep_rows(&mut self, keep: &[bool]) {
         for v in &mut self.vars {
-            match &mut v.col {
+            match Arc::make_mut(&mut v.col) {
                 Col::Num(x) => { let mut i = 0; x.retain(|_| { i += 1; keep[i - 1] }); }
                 Col::Str(x) => { let mut i = 0; x.retain(|_| { i += 1; keep[i - 1] }); }
             }
@@ -102,10 +109,10 @@ impl Dataset {
     }
     pub fn reorder(&mut self, idx: &[usize]) {
         for v in &mut self.vars {
-            v.col = match &v.col {
+            v.col = match &*v.col {
                 Col::Num(x) => Col::Num(idx.iter().map(|&i| x[i]).collect()),
                 Col::Str(x) => Col::Str(idx.iter().map(|&i| x[i].clone()).collect()),
-            };
+            }.into();
         }
     }
 }
@@ -148,77 +155,91 @@ pub fn fw(x: f64, w: usize) -> String {
     format!("{s:>w$}")
 }
 
-pub fn parse_csv_line(line: &str, sep: char) -> Vec<String> {
-    let mut out = vec![];
-    let mut cur = String::new();
-    let mut q = false;
-    let mut it = line.chars().peekable();
-    while let Some(c) = it.next() {
-        if q {
-            if c == '"' {
-                if it.peek() == Some(&'"') { cur.push('"'); it.next(); } else { q = false; }
-            } else { cur.push(c); }
-        } else if c == '"' {
-            q = true;
-        } else if c == sep {
-            out.push(std::mem::take(&mut cur));
-        } else {
-            cur.push(c);
+/// Split CSV text into rows of cells. Quoted cells may hold separators, quotes and line breaks;
+/// spaces around unquoted cells are dropped. Blank lines are skipped.
+pub fn parse_csv(text: &str, sep: char) -> Vec<Vec<String>> {
+    let (mut rows, mut row, mut cell, mut quoted, mut inside) = (vec![], vec![], String::new(), false, false);
+    let mut it = text.trim_start_matches('\u{feff}').chars().peekable();
+    let end = |cell: &mut String, quoted: &mut bool| { let c = std::mem::take(cell); if std::mem::take(quoted) { c } else { c.trim().to_string() } };
+    loop {
+        match it.next() {
+            Some('"') if inside => if it.peek() == Some(&'"') { cell.push('"'); it.next(); } else { inside = false; },
+            Some(c) if inside => cell.push(c),
+            Some('"') if cell.trim().is_empty() => { cell.clear(); inside = true; quoted = true; }
+            Some(c) if c == sep => row.push(end(&mut cell, &mut quoted)),
+            Some('\r') if it.peek() == Some(&'\n') => {}
+            Some(c) if c != '\n' => cell.push(c),
+            last => {
+                if !row.is_empty() || quoted || !cell.trim().is_empty() {
+                    row.push(end(&mut cell, &mut quoted));
+                    rows.push(std::mem::take(&mut row));
+                }
+                cell.clear();
+                if last.is_none() { return rows; }
+            }
         }
     }
-    out.push(cur);
-    out.into_iter().map(|s| s.trim().to_string()).collect()
 }
 
 pub fn read_csv(path: &str) -> Result<Dataset, String> {
     let text = std::fs::read_to_string(path).map_err(|e| format!("file {path} could not be opened ({e})"))?;
     let sep = if path.ends_with(".tsv") || path.ends_with(".txt") { '\t' } else { ',' };
-    let mut lines = text.lines().filter(|l| !l.trim().is_empty());
-    let header = parse_csv_line(lines.next().ok_or("file is empty")?, sep);
-    let rows: Vec<Vec<String>> = lines.map(|l| parse_csv_line(l, sep)).collect();
+    let mut rows = parse_csv(&text, sep);
+    if rows.is_empty() { return Err("file is empty".into()); }
+    let header = rows.remove(0);
     let mut ds = Dataset { path: path.into(), ..Default::default() };
     for (j, h) in header.iter().enumerate() {
         let mut name: String = h.to_lowercase().chars().map(|c| if c.is_alphanumeric() { c } else { '_' }).collect();
         if name.is_empty() || !valid_name(&name) { name = format!("v{}", j + 1); }
         while ds.vars.iter().any(|v| v.name == name) { name.push('_'); }
-        let cells: Vec<&str> = rows.iter().map(|r| r.get(j).map(|s| s.as_str()).unwrap_or("")).collect();
-        let numeric = cells.iter().all(|c| c.is_empty() || *c == "." || c.parse::<f64>().is_ok());
-        let col = if numeric {
-            Col::Num(cells.iter().map(|c| c.parse().unwrap_or(f64::NAN)).collect())
-        } else {
-            Col::Str(cells.iter().map(|c| c.to_string()).collect())
-        };
-        ds.vars.push(Var { name, label: h.clone(), col });
+        let numeric = rows.iter().filter_map(|r| r.get(j)).all(|c| c.is_empty() || c == "." || c.parse::<f64>().is_ok());
+        ds.vars.push(Var { name, label: h.clone(), col: column(&rows, j, numeric).into() });
     }
     Ok(ds)
+}
+
+fn column(rows: &[Vec<String>], j: usize, numeric: bool) -> Col {
+    let cells = rows.iter().map(|r| r.get(j).map(String::as_str).unwrap_or(""));
+    if numeric { Col::Num(cells.map(|c| c.parse().unwrap_or(f64::NAN)).collect()) } else { Col::Str(cells.map(String::from).collect()) }
+}
+
+/// The active dataset as R wrote it (`pelican_view`): names, labels and types come from R, so
+/// nothing is guessed. `info`: (name, label, number of value labels, is a number).
+pub fn read_view(path: &str, info: Vec<(String, String, usize, bool)>) -> Result<Dataset, String> {
+    let text = std::fs::read_to_string(path).map_err(|e| e.to_string())?;
+    // one number column: a missing value is a blank line, which is a row here
+    let rows = if info.len() == 1 && info[0].3 { text.lines().skip(1).map(|l| parse_csv(l, ',').pop().unwrap_or_else(|| vec![String::new()])).collect() } else { let mut r = parse_csv(&text, ','); if !r.is_empty() { r.remove(0); } r };
+    let vars = info.into_iter().enumerate().map(|(j, (name, label, _, num))| Var { name, label, col: column(&rows, j, num).into() }).collect();
+    Ok(Dataset { vars, ..Default::default() })
 }
 
 pub fn write_csv(ds: &Dataset, path: &str) -> Result<(), String> {
     let mut s = ds.vars.iter().map(|v| v.name.clone()).collect::<Vec<_>>().join(",");
     s.push('\n');
     for r in 0..ds.nobs() {
-        let row: Vec<String> = ds.vars.iter().map(|v| {
-            let c = match &v.col { Col::Num(x) => if x[r].is_nan() { String::new() } else { format!("{}", x[r]) }, Col::Str(x) => x[r].clone() };
-            if c.contains(',') || c.contains('"') { format!("\"{}\"", c.replace('"', "\"\"")) } else { c }
-        }).collect();
-        s.push_str(&row.join(","));
+        for (j, v) in ds.vars.iter().enumerate() {
+            if j > 0 { s.push(','); }
+            match &*v.col {
+                Col::Num(x) => if !x[r].is_nan() { s.push_str(&x[r].to_string()); },
+                Col::Str(x) => if x[r].contains([',', '"', '\n', '\r']) || x[r].trim() != x[r] { s.push_str(&format!("\"{}\"", x[r].replace('"', "\"\""))); } else { s.push_str(&x[r]); },
+            }
+        }
         s.push('\n');
     }
     std::fs::write(path, s).map_err(|e| e.to_string())
 }
 
 // ---------- random numbers (xorshift) ----------
-thread_local!(static SEED: Cell<u64> = const { Cell::new(0x2545F4914F6CDD1D) });
+// One seed for the whole app, not per thread: commands run on worker threads.
+static SEED: AtomicU64 = AtomicU64::new(0x2545F4914F6CDD1D);
 pub fn set_seed(s: u64) {
-    SEED.with(|c| c.set(s.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407) | 1));
+    SEED.store(s.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407) | 1, Ordering::Relaxed);
 }
 pub fn rand01() -> f64 {
-    SEED.with(|c| {
-        let mut x = c.get();
-        x ^= x << 13; x ^= x >> 7; x ^= x << 17;
-        c.set(x);
-        (x >> 11) as f64 / (1u64 << 53) as f64
-    })
+    let mut x = SEED.load(Ordering::Relaxed);
+    x ^= x << 13; x ^= x >> 7; x ^= x << 17;
+    SEED.store(x, Ordering::Relaxed);
+    (x >> 11) as f64 / (1u64 << 53) as f64
 }
 pub fn randn() -> f64 {
     let (u, v) = (rand01().max(1e-300), rand01());
@@ -241,11 +262,12 @@ pub fn example_cars() -> Dataset {
         make.push(format!("{} {}", makes[i % makes.len()], ["LX", "GT", "Sport", "Classic"][i / makes.len() % 4]));
         price.push(p); mpg.push(m); weight.push(w); length.push(l); foreign.push(f); rep.push(r);
     }
-    let v = |n: &str, l: &str, c: Col| Var { name: n.into(), label: l.into(), col: c };
+    let v = |n: &str, l: &str, c: Col| Var { name: n.into(), label: l.into(), col: c.into() };
     Dataset {
         label: "Example car data (synthetic)".into(),
         path: "example cars".into(),
         changed: false,
+        stale: false,
         vars: vec![
             v("make", "Make and model", Col::Str(make)),
             v("price", "Price", Col::Num(price)),
@@ -374,4 +396,15 @@ pub fn invert(a: &[Vec<f64>]) -> Option<Vec<Vec<f64>>> {
         }
     }
     Some(m.into_iter().map(|r| r[n..].to_vec()).collect())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn csv_cells() {
+        let rows = parse_csv("a, b ,c\r\n\"x, \"\"y\"\"\nz\",  2 ,\" keep \"\n\n1,,", ',');
+        assert_eq!(rows, vec![vec!["a", "b", "c"], vec!["x, \"y\"\nz", "2", " keep "], vec!["1", "", ""]]);
+    }
 }

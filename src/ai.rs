@@ -141,7 +141,7 @@ fn no_raw_data() {
     use crate::data::{Col, Dataset, Var};
 
     let data = Dataset {
-        vars: vec![Var { name: "note".into(), label: "Private note".into(), col: Col::Str(vec!["secret row value".into()]) }],
+        vars: vec![Var { name: "note".into(), label: "Private note".into(), col: Col::Str(vec!["secret row value".into()]).into() }],
         ..Default::default()
     };
 

@@ -100,21 +100,25 @@ impl Session {
         let out = self.eval(&format!("pelican_summarize(\"{}\")", var.replace('"', "")))?;
         Ok(out.lines().filter_map(|l| { let (k, v) = l.split_once('=')?; Some((k.to_string(), v.trim().parse().unwrap_or(f64::NAN))) }).collect())
     }
-    /// Send the app's dataset to R (written as CSV to a temporary file).
-    pub fn push(&mut self, ds: &crate::data::Dataset) -> Result<(), String> {
+    /// Send the app's dataset to R (as CSV in a temporary file, with its types and labels).
+    /// `keep`: R holds the same dataset from before the edits, so its value labels and dates stay.
+    pub fn push(&mut self, ds: &crate::data::Dataset, keep: bool) -> Result<(), String> {
         let f = std::env::temp_dir().join(format!("pelican-data-{}.csv", std::process::id()));
         crate::data::write_csv(ds, f.to_str().unwrap_or_default())?;
-        self.load_csv(&f).map(|_| ())
+        let list = |x: Vec<String>| format!("c({})", x.join(", "));
+        let types = list(ds.vars.iter().map(|v| if v.is_str() { "\"character\"" } else { "\"numeric\"" }.to_string()).collect());
+        let labels = list(ds.vars.iter().map(|v| format!("\"{}\"", r_text(&v.label))).collect());
+        let done = self.eval(&format!("pelican_update(\"{}\", {types}, {labels}, {})", r_path(&f), if keep { "TRUE" } else { "FALSE" }));
+        let _ = std::fs::remove_file(&f);
+        done.map(|_| ())
     }
     /// Copy the active R dataset back for the panels. Inactive datasets stay only in R.
     pub fn pull(&mut self) -> Result<crate::data::Dataset, String> {
         let f = std::env::temp_dir().join(format!("pelican-view-{}.csv", std::process::id()));
-        self.eval(&format!("utils::write.csv(as.data.frame(lapply(pelican_data, function(x) if (inherits(x, 'haven_labelled')) as.vector(x) else x)), '{}', row.names = FALSE, na = '')", r_path(&f)))?;
-        let mut ds = crate::data::read_csv(f.to_str().unwrap_or_default())?;
-        for (name, label, _) in self.varinfo()? {
-            if let Some(v) = ds.vars.iter_mut().find(|v| v.name == name) { v.label = label; }
-        }
-        Ok(ds)
+        self.eval(&format!("pelican_view(\"{}\")", r_path(&f)))?;
+        let ds = crate::data::read_view(f.to_str().unwrap_or_default(), self.varinfo()?);
+        let _ = std::fs::remove_file(&f);
+        ds
     }
     pub fn frame_store(&mut self, name: &str) -> Result<(), String> { self.eval(&format!("pelican_frame_store(\"{}\")", r_text(name))).map(|_| ()) }
     pub fn frame_change(&mut self, name: &str) -> Result<(), String> { self.eval(&format!("pelican_frame_change(\"{}\")", r_text(name))).map(|_| ()) }
@@ -129,11 +133,11 @@ impl Session {
     pub fn export(&mut self, path: &Path) -> Result<(), String> {
         self.eval(&format!("pelican_export(\"{}\")", r_path(path))).map(|_| ())
     }
-    /// (name, variable label, number of value labels) for each variable.
-    pub fn varinfo(&mut self) -> Result<Vec<(String, String, usize)>, String> {
+    /// (name, variable label, number of value labels, is a number) for each variable.
+    pub fn varinfo(&mut self) -> Result<Vec<(String, String, usize, bool)>, String> {
         Ok(self.eval("pelican_varinfo()")?.lines().filter_map(|l| {
             let mut f = l.split('\t');
-            Some((f.next()?.to_string(), f.next().unwrap_or("").to_string(), f.next().and_then(|n| n.trim().parse().ok()).unwrap_or(0)))
+            Some((f.next()?.to_string(), f.next().unwrap_or("").to_string(), f.next().and_then(|n| n.trim().parse().ok()).unwrap_or(0), f.next() == Some("n")))
         }).collect())
     }
     /// The dataset's size in R: (variables, observations).
@@ -142,7 +146,7 @@ impl Session {
 
 /// A path written inside an R string.
 fn r_path(p: &Path) -> String { p.display().to_string().replace('\\', "/").replace('"', "\\\"") }
-fn r_text(s: &str) -> String { s.replace('\\', "\\\\").replace('"', "\\\"") }
+fn r_text(s: &str) -> String { s.replace('\\', "\\\\").replace('"', "\\\"").replace(['\n', '\r'], " ") }
 
 fn parse_shape(out: &str) -> Result<(usize, usize), String> {
     let mut w = out.split_whitespace().map(|n| n.parse::<usize>());
@@ -286,10 +290,10 @@ mod tests {
         };
         let mut r = Session::start(&home, &private_library(&root, &pin.r_version)).unwrap();
         let mut a = crate::data::example_cars();
-        r.push(&a).unwrap();
+        r.push(&a, false).unwrap();
         r.frame_store("cars").unwrap();
         a.vars.truncate(2);
-        r.push(&a).unwrap();
+        r.push(&a, false).unwrap();
         r.frame_store("small").unwrap();
         r.frame_copy("small", "copy").unwrap();
         r.frame_change("cars").unwrap();
