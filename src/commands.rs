@@ -1,4 +1,5 @@
 // Command interpreter: parses Stata-like commands and writes to the Results log.
+#![allow(clippy::needless_range_loop)] // rows are read from several columns at once
 use crate::data::*;
 use crate::expr::{self, Value};
 
@@ -307,7 +308,7 @@ impl Interp {
             t(format!("(dataset {name} is now active)"));
             t(format!("({})", self.ds.label));
         } else if c == "use" || (c == "import" && p.args.first().is_some_and(|a| a.starts_with("delim"))) || c == "insheet" {
-            let path = if c == "import" { p.rest.splitn(2, ' ').nth(1).unwrap_or("").trim() } else { p.rest.trim() };
+            let path = if c == "import" { p.rest.split_once(' ').map(|x| x.1).unwrap_or("").trim() } else { p.rest.trim() };
             let path = path.trim_matches('"').to_string();
             if path.is_empty() { o.open_dialog = true; return Ok(()); }
             // C6: every type rio opens (.dta .sav .xlsx .csv .rds ...) through R; .csv also without R.
@@ -323,7 +324,7 @@ impl Interp {
             t(format!("({} vars, {} obs; dataset {name} is now active)", self.ds.vars.len(), self.ds.nobs()));
         } else if c == "save" || (c == "export" && p.args.first().is_some_and(|a| a.starts_with("delim"))) || c == "outsheet" {
             self.need_data()?;
-            let mut path = if c == "export" { p.rest.splitn(2, ' ').nth(1).unwrap_or("").trim().to_string() } else { p.rest.trim().to_string() };
+            let mut path = if c == "export" { p.rest.split_once(' ').map(|x| x.1).unwrap_or("").trim().to_string() } else { p.rest.trim().to_string() };
             path = path.trim_matches('"').to_string();
             if path.is_empty() { path = self.ds.path.clone(); }
             if !path.contains('.') { path.push_str(".csv"); }
@@ -527,7 +528,8 @@ impl Interp {
                 let i = self.ds.vars.iter().position(|v| v.name == name).ok_or(format!("variable {name} not found"))?;
                 let mut changed = 0; let mut to_missing = 0;
                 match std::sync::Arc::make_mut(&mut self.ds.vars[i].col) {
-                    Col::Num(x) => for r in 0..n { if m[r] { let v = vals[r].clone(); if matches!(v, Value::Str(_)) { return Err("type mismatch".into()); } if !(x[r] == v.num() || x[r].is_nan() && v.num().is_nan()) { changed += 1; if v.num().is_nan() { to_missing += 1; } } x[r] = v.num(); } },
+                    Col::Num(x) => for r in 0..n { if m[r] { let v = vals[r].clone(); if matches!(v, Value::Str(_)) { return Err("type mismatch".into()); }
+                        if !(x[r] == v.num() || x[r].is_nan() && v.num().is_nan()) { changed += 1; if v.num().is_nan() { to_missing += 1; } } x[r] = v.num(); } },
                     Col::Str(x) => for r in 0..n { if m[r] { if let Value::Str(s) = &vals[r] { if &x[r] != s { changed += 1; } x[r] = s.clone(); } else { return Err("type mismatch".into()); } } },
                 }
                 // sub_10044cb70: "(%d real change(s) made[, %d to missing])"
@@ -575,7 +577,7 @@ impl Interp {
                 let l = p.rest.splitn(3, ' ').nth(2).unwrap_or("").trim().trim_matches('"').to_string();
                 self.ds.vars[i].label = l;
             } else if p.args.first().is_some_and(|a| a.starts_with("data")) {
-                self.ds.label = p.rest.splitn(2, ' ').nth(1).unwrap_or("").trim().trim_matches('"').to_string();
+                self.ds.label = p.rest.split_once(' ').map(|x| x.1).unwrap_or("").trim().trim_matches('"').to_string();
             } else { return Err("supported: label variable, label data".into()); }
             self.ds.touch();
         } else if c == "sort" || c == "gsort" {
@@ -613,7 +615,7 @@ impl Interp {
             }
             for v in &mut self.ds.vars { match std::sync::Arc::make_mut(&mut v.col) { Col::Num(x) => x.resize(n, f64::NAN), Col::Str(x) => x.resize(n, String::new()) } }
             let is_id = self.ds.vars[0].name == "id";
-            if let Col::Num(x) = std::sync::Arc::make_mut(&mut self.ds.vars[0].col) { if is_id { for (i, v) in x.iter_mut().enumerate() { *v = i as f64 + 1.0; } } }
+            if let Col::Num(x) = std::sync::Arc::make_mut(&mut self.ds.vars[0].col) && is_id { for (i, v) in x.iter_mut().enumerate() { *v = i as f64 + 1.0; } }
             self.ds.touch();
             t(format!("number of observations (_N)  was {cur}, now {n}")); // sub_1008bc420
         } else if is("histogram", 4) {
@@ -679,7 +681,7 @@ impl Interp {
         };
         let levels = |i: usize| {
             let mut l: Vec<(String, f64)> = vec![];
-            for r in 0..self.ds.nobs() { if m[r] { if let Some(k) = key(i, r) { if !l.iter().any(|x| x.0 == k.0) { l.push(k); } } } }
+            for r in 0..self.ds.nobs() { if m[r] && let Some(k) = key(i, r) && !l.iter().any(|x| x.0 == k.0) { l.push(k); } }
             if self.ds.vars[i].is_str() { l.sort_by(|x, y| x.0.cmp(&y.0)); } else { l.sort_by(|x, y| x.1.partial_cmp(&y.1).unwrap()); }
             l.into_iter().map(|x| x.0).collect::<Vec<_>>()
         };

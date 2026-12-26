@@ -305,7 +305,7 @@ impl Interp {
             "tempvar" | "tempname" | "tempfile" => for name in rest.split_whitespace() {
                 self.ado.counter += 1;
                 let n = format!("__{:06}", self.ado.counter);
-                if word == "tempvar" { if let Some(t) = self.ado.temps.last_mut() { t.push(n.clone()); } }
+                if word == "tempvar" && let Some(t) = self.ado.temps.last_mut() { t.push(n.clone()); }
                 let v = if word == "tempfile" { std::env::temp_dir().join(format!("pelican-{}{n}.dta", std::process::id())).display().to_string() } else { n };
                 self.set_local(name, v);
             },
@@ -364,7 +364,7 @@ impl Interp {
         let level = self.ado.locals.len();
         let result = self.lines(body, o, echo);
         self.ado.locals.pop();
-        if let Some(values) = self.ado.returns.pop() { if !values.is_empty() { self.ado.r = values; } }
+        if let Some(values) = self.ado.returns.pop() && !values.is_empty() { self.ado.r = values; }
         // what the program preserved comes back when it ends
         while self.ado.preserved.last().is_some_and(|p| p.0 >= level) { self.restore()?; }
         for t in self.ado.temps.pop().unwrap_or_default() { if let Some(i) = self.ds.vars.iter().position(|v| v.name == t) { self.ds.vars.remove(i); self.ds.touch(); } }
@@ -634,7 +634,7 @@ impl Interp {
             if words.is_empty() && !optional && !(kind == "varlist" && rule.contains("default=none")) { return Err(format!("{} required", if kind.starts_with("var") { "varlist" } else { kind })); }
             let names = match kind {
                 "varlist" | "varname" => { let ix = if words.is_empty() && optional && rule.contains("default=none") { vec![] } else { self.ds.varlist(&words)? };
-                    if rule.contains("numeric") { if let Some(&i) = ix.iter().find(|&&i| self.ds.vars[i].is_str()) { return Err(format!("{}: string variables not allowed", self.ds.vars[i].name)); } }
+                    if rule.contains("numeric") && let Some(&i) = ix.iter().find(|&&i| self.ds.vars[i].is_str()) { return Err(format!("{}: string variables not allowed", self.ds.vars[i].name)); }
                     ix.into_iter().map(|i| self.ds.vars[i].name.clone()).collect() }
                 "newvarname" | "newvarlist" => { if let Some(w) = words.iter().find(|w| self.ds.vars.iter().any(|v| v.name == **w)) { return Err(format!("variable {w} already defined")); } words }
                 _ => { self.set_local(kind, body.clone()); vec![] }
@@ -763,7 +763,7 @@ mod tests {
     fn stored_results() {
         let mut it = cars();
         assert_eq!(text(&mut it, "program two, rclass\n return scalar n = 2 * `1'\n return local name \"abc\"\nend\ntwo 21\ndi r(n) \" `r(name)'\"\nscalar k = r(n) + 1\ndi k"), "42 abc|43");
-        assert_eq!(text(&mut it, "assert mpg > 0\nassert price < 0").contains("assertion is false"), true);
+        assert!(text(&mut it, "assert mpg > 0\nassert price < 0").contains("assertion is false"));
     }
 
     #[test]

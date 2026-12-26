@@ -7,12 +7,14 @@ use std::collections::BTreeMap;
 pub const PROCEDURES_JSON: &str = include_str!("../registry/procedures.json");
 
 #[derive(Debug, Deserialize)]
+#[allow(dead_code)] // the version is part of the file
 pub struct Registry {
     pub version: u32,
     pub procedures: Vec<Procedure>,
 }
 
 #[derive(Debug, Deserialize)]
+#[allow(dead_code)] // some fields only describe the procedure; reading them checks the file
 pub struct Procedure {
     pub id: String,
     pub title: String,
@@ -203,13 +205,12 @@ fn find_variable<'a>(data: &'a Dataset, name: &str) -> Result<&'a crate::data::V
 fn check_observations(procedure: &Procedure, selected: &Selection, data: &Dataset) -> Result<(), String> {
     let mut indexes = Vec::new();
     for argument in &procedure.arguments {
-        if matches!(argument.kind, ArgumentType::Variable | ArgumentType::VariableList) {
-            if let Some(value) = selected.arguments.get(&argument.name) {
+        if matches!(argument.kind, ArgumentType::Variable | ArgumentType::VariableList)
+            && let Some(value) = selected.arguments.get(&argument.name) {
                 for name in variable_names(value, matches!(argument.kind, ArgumentType::VariableList))? {
                     indexes.push(data.find(name).ok_or_else(|| format!("Variable {name:?} was not found."))?);
                 }
             }
-        }
     }
     let complete = (0..data.nobs()).filter(|&row| indexes.iter().all(|&index| match &*data.vars[index].col {
         Col::Num(values) => !values[row].is_nan(), Col::Str(values) => !values[row].is_empty(),

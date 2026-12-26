@@ -198,9 +198,8 @@ impl Setup {
                 let label = if matches!(step, Step::Failed(_)) { "Try again" } else if self.r_found() { "Install add-ons" } else { "Install R" };
                 let primary = egui::Button::new(RichText::new(label).font(crate::bold(crate::TYPE_BODY)).color(egui::Color32::WHITE)).fill(crate::BRAND).stroke(egui::Stroke::NONE).min_size(egui::vec2(84.0, crate::CONTROL_HEIGHT));
                 if ui.add(primary).on_hover_text("Use the copy in the app, or download the pinned R and check it").clicked() { self.start(&ctx, None); }
-                if !r_found && ui.button("Install from file…").on_hover_text("For computers without internet").clicked() {
-                    if let Some(f) = rfd::FileDialog::new().add_filter("R installer", &["pkg", "exe"]).pick_file() { self.start(&ctx, Some(f)); }
-                }
+                if !r_found && ui.button("Install from file…").on_hover_text("For computers without internet").clicked()
+                    && let Some(f) = rfd::FileDialog::new().add_filter("R installer", &["pkg", "exe"]).pick_file() { self.start(&ctx, Some(f)); }
             }); }
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                 if ui.add_enabled(!busy && self.root.exists(), egui::Button::new("Reset…"))

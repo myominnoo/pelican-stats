@@ -74,7 +74,7 @@ impl App {
     fn finish(&mut self, cmd: String, r: Option<String>, out: Out) {
         let error = out.lines.iter().find(|l| l.0 == Kind::Err).map(|l| l.1.clone());
         let ok = error.is_none();
-        if r.is_some() { if let Some(run) = &mut self.ai_run { run.end(error); } }
+        if r.is_some() && let Some(run) = &mut self.ai_run { run.end(error); }
         self.log.extend(out.lines);
         if let Some(r) = &r { self.log.push((Kind::Text, format!("(AI step; in R: {r})"))); }
         self.log.push((Kind::Text, String::new()));

@@ -35,7 +35,6 @@ pub enum BackendKind { Provider, Harness }
 #[derive(Clone)]
 pub struct Backend {
     pub name: String,
-    pub detail: String,
     pub kind: BackendKind,
     driver: Driver,
 }
@@ -64,27 +63,25 @@ fn detect_with(
     program_path: impl Fn(&str) -> Option<PathBuf>,
 ) -> Vec<Backend> {
     let mut out = Vec::new();
-    add_key_provider(&mut out, env("OPENAI_API_KEY"), "OpenAI", "OPENAI_API_KEY", "https://api.openai.com/v1", "gpt-4.1-mini");
-    add_key_provider(&mut out, env("OPENROUTER_API_KEY"), "OpenRouter", "OPENROUTER_API_KEY", "https://openrouter.ai/api/v1", "openai/gpt-4.1-mini");
-    if let Some(key) = env("ANTHROPIC_API_KEY") {
-        if !key.trim().is_empty() {
-            out.push(Backend { name: "Claude API".into(), detail: "Found ANTHROPIC_API_KEY".into(), kind: BackendKind::Provider, driver: Driver::Anthropic { key } });
+    add_key_provider(&mut out, env("OPENAI_API_KEY"), "OpenAI", "https://api.openai.com/v1", "gpt-4.1-mini");
+    add_key_provider(&mut out, env("OPENROUTER_API_KEY"), "OpenRouter", "https://openrouter.ai/api/v1", "openai/gpt-4.1-mini");
+    if let Some(key) = env("ANTHROPIC_API_KEY")
+        && !key.trim().is_empty() {
+            out.push(Backend { name: "Claude API".into(), kind: BackendKind::Provider, driver: Driver::Anthropic { key } });
         }
-    }
-    if let Some(key) = env("GEMINI_API_KEY") {
-        if !key.trim().is_empty() {
+    if let Some(key) = env("GEMINI_API_KEY")
+        && !key.trim().is_empty() {
             out.push(Backend {
-                name: "Gemini API".into(), detail: "Found GEMINI_API_KEY".into(), kind: BackendKind::Provider,
+                name: "Gemini API".into(), kind: BackendKind::Provider,
                 driver: Driver::OpenAi { base: "https://generativelanguage.googleapis.com/v1beta/openai".into(), model: "gemini-2.5-flash".into(), key: Some(key) },
             });
         }
-    }
     for (name, base, model) in [
         ("Ollama", "http://127.0.0.1:11434/v1", "llama3.2"),
         ("LM Studio", "http://127.0.0.1:1234/v1", "local-model"),
     ] {
         if service_running(base) {
-            out.push(Backend { name: format!("{name} (local)"), detail: format!("Found running at {base}"), kind: BackendKind::Provider, driver: Driver::OpenAi { base: base.into(), model: model.into(), key: None } });
+            out.push(Backend { name: format!("{name} (local)"), kind: BackendKind::Provider, driver: Driver::OpenAi { base: base.into(), model: model.into(), key: None } });
         }
     }
     for (name, program, adapter) in [
@@ -93,18 +90,17 @@ fn detect_with(
         ("Gemini CLI", "gemini", Harness::Gemini),
     ] {
         if let Some(path) = program_path(program) {
-            out.push(Backend { name: name.into(), detail: format!("Found at {}", path.display()), kind: BackendKind::Harness, driver: Driver::Harness { program: path, adapter } });
+            out.push(Backend { name: name.into(), kind: BackendKind::Harness, driver: Driver::Harness { program: path, adapter } });
         }
     }
     out
 }
 
-fn add_key_provider(out: &mut Vec<Backend>, key: Option<String>, name: &str, variable: &str, base: &str, model: &str) {
-    if let Some(key) = key {
-        if !key.trim().is_empty() {
-            out.push(Backend { name: name.into(), detail: format!("Found {variable}"), kind: BackendKind::Provider, driver: Driver::OpenAi { base: base.into(), model: model.into(), key: Some(key) } });
+fn add_key_provider(out: &mut Vec<Backend>, key: Option<String>, name: &str, base: &str, model: &str) {
+    if let Some(key) = key
+        && !key.trim().is_empty() {
+            out.push(Backend { name: name.into(), kind: BackendKind::Provider, driver: Driver::OpenAi { base: base.into(), model: model.into(), key: Some(key) } });
         }
-    }
 }
 
 #[cfg(test)]

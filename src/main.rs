@@ -13,6 +13,7 @@ mod jobs;
 /// Pelican suite look: Pelican Down's own `src/look.rs`, used directly (not a copy), so both apps
 /// always look the same. Needs the pelican-down repository beside this one (~/Documents/GitHub).
 #[path = "../../pelican-down/src/look.rs"]
+#[allow(dead_code)] // Pelican Down uses more of it than we do
 mod look;
 #[cfg(test)]
 mod look_tests;
@@ -63,10 +64,10 @@ const CONTROL_HEIGHT: f32 = 28.0;
 
 // Pelican suite palette, taken from look.rs (same as Pelican Down); names kept for this app.
 #[derive(Clone, Copy)]
-struct Pal { res_bg: Color32, err: Color32, success: Color32, cmd: Color32, txt: Color32, accent: Color32, chrome: Color32, line: Color32, separator: Color32, hover: Color32, quiet: Color32, card: Color32 }
+struct Pal { err: Color32, success: Color32, cmd: Color32, txt: Color32, accent: Color32, chrome: Color32, line: Color32, quiet: Color32, card: Color32 }
 fn palette(dark: bool) -> Pal {
     let p = look::of(dark);
-    Pal { res_bg: p.card, err: p.bad, success: p.good, cmd: p.ink, txt: p.ink, accent: p.accent, chrome: p.side, line: p.line, separator: p.sel, hover: p.hover, quiet: p.quiet, card: p.card }
+    Pal { err: p.bad, success: p.good, cmd: p.ink, txt: p.ink, accent: p.accent, chrome: p.side, line: p.line, quiet: p.quiet, card: p.card }
 }
 fn pal(ctx: &egui::Context) -> Pal { palette(ctx.style().visuals.dark_mode) }
 
@@ -766,7 +767,7 @@ impl eframe::App for App {
                     let size = texture.size_vec2();
                     ui.allocate_ui(room, |ui| ui.centered_and_justified(|ui| ui.add(egui::Image::new((texture.id(), size * (room.x / size.x).min(room.y / size.y))))));
                 });
-                if save { if let Some(f) = rfd::FileDialog::new().set_file_name("graph.png").add_filter("Picture", &["png", "tif", "jpg"]).add_filter("PDF", &["pdf"]).save_file() { self.submit(format!("graph export \"{}\", replace", f.display())); } }
+                if save && let Some(f) = rfd::FileDialog::new().set_file_name("graph.png").add_filter("Picture", &["png", "tif", "jpg"]).add_filter("PDF", &["pdf"]).save_file() { self.submit(format!("graph export \"{}\", replace", f.display())); }
                 if !open { self.graph = None; }
                 return;
             }

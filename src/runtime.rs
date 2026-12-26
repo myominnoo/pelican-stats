@@ -185,9 +185,8 @@ pub fn shipped_dir() -> Option<PathBuf> {
 pub fn choose_source(pin: &RPin, shipped: Option<&Path>) -> Result<Source, String> {
     let d = pin.for_this_platform().ok_or_else(|| format!("no R pinned for {}", platform_key()))?;
     let name = d.url.rsplit('/').next().unwrap_or_default();
-    if let Some(file) = shipped.map(|dir| dir.join(name)).filter(|f| f.is_file()) {
-        if verify_checksum(&file, d).is_ok() { return Ok(Source::Shipped(file)); }
-    }
+    if let Some(file) = shipped.map(|dir| dir.join(name)).filter(|f| f.is_file())
+        && verify_checksum(&file, d).is_ok() { return Ok(Source::Shipped(file)); }
     Ok(Source::Download(d.clone()))
 }
 

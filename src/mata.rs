@@ -246,7 +246,7 @@ impl P {
         }
         if self.take_word("for") {
             self.need("(")?;
-            let mut part = |me: &mut Self, end: &str| -> Result<String, String> {
+            let part = |me: &mut Self, end: &str| -> Result<String, String> {
                 let mut out = vec![];
                 while !me.take(end) { out.push(me.expr(false)?.code); if !me.take(",") { me.need(end)?; break; } }
                 Ok(out.join("; "))

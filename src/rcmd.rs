@@ -15,6 +15,7 @@ const COMMANDS: [(&str, usize); 58] = [
     ("histogram", 4), ("scatter", 2), ("line", 4), ("twoway", 6), ("graph", 2), ("qnorm", 5), ("coefplot", 8), ("table1", 6), ("etable", 6), ("estimates", 3),
 ];
 
+#[cfg(test)]
 pub fn names() -> impl Iterator<Item = &'static str> { COMMANDS.iter().map(|c| c.0) }
 
 /// The full name of an R command, from the word typed.

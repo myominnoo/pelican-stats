@@ -169,7 +169,7 @@ fn with_commas(s: &str) -> String {
     let start = usize::from(s.starts_with('-'));
     let end = s.find(['.', 'e']).unwrap_or(s.len());
     let mut out = s[..start].to_string();
-    for (i, c) in s[start..end].chars().enumerate() { if i > 0 && (end - start - i) % 3 == 0 { out.push(','); } out.push(c); }
+    for (i, c) in s[start..end].chars().enumerate() { if i > 0 && (end - start - i).is_multiple_of(3) { out.push(','); } out.push(c); }
     out + &s[end..]
 }
 
@@ -413,7 +413,7 @@ pub fn inv_normal(p: f64) -> f64 {
     } else {
         let q = p - 0.5;
         let r = q * q;
-        q * poly(&[-3.969683028665376e+01, 2.209460984245205e+02, -2.759285104469687e+02, 1.383577518672690e+02, -3.066479806614716e+01, 2.506628277459239], r)
+        q * poly(&[-3.969683028665376e+01, 2.209460984245205e+02, -2.759285104469687e+02, 1.383_577_518_672_69e2, -3.066479806614716e+01, 2.506628277459239], r)
             / poly(&[-5.447609879822406e+01, 1.615858368580409e+02, -1.556989798598866e+02, 6.680131188771972e+01, -1.328068155288572e+01, 1.0], r)
     };
     let below = { let half = chi2_upper(x * x, 1.0) / 2.0; if x > 0.0 { 1.0 - half } else { half } };
