@@ -890,6 +890,13 @@ fn nice(v: f64) -> String {
 
 fn main() -> eframe::Result<()> {
     let args: Vec<String> = std::env::args().collect();
+    if let Some(i) = args.iter().position(|a| a == "--setup") {
+        match setup_ui::install_from_terminal(args.get(i + 1).map(PathBuf::from)) {
+            Ok(()) => println!("R is ready."),
+            Err(e) => { eprintln!("{e}"); std::process::exit(1); }
+        }
+        return Ok(());
+    }
     let shot = args.iter().position(|a| a == "--screenshot").and_then(|i| args.get(i + 1).cloned());
     let mut vp = egui::ViewportBuilder::default().with_inner_size([1280.0, 800.0]).with_title("Pelican Stats");
     vp = if cfg!(target_os = "macos") { vp.with_fullsize_content_view(true).with_titlebar_shown(false).with_title_shown(false) } else { vp.with_decorations(false) };

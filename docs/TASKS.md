@@ -13,7 +13,7 @@ Status: Phase A, S, B, C and M done (2026-12-06). D1–D5 done. Next: D6, after 
 
 Status: [ ] to do · [~] in progress · [x] done. Type: F = feature, R = refactor.
 Test names: unit tests sit in a `tests` module, so the full name is `<module>::tests::<test>` (example: `runtime::tests::detect`).
-Open check: R libraries are linked to /Library/Frameworks paths; on a Mac without system R, R must load them from its private lib/ (DYLD_FALLBACK_LIBRARY_PATH in etc/ldpaths). Test on a clean Mac; if it fails, rewrite install names with install_name_tool.
+Checked 2026-12-26: the private R runs on a Mac without a system R (all R tests pass there). `pelican-stats --setup [installer file]` does the first-start setup without a window.
 Pin: R 4.6.1 (owner decision 2026-12-05). SHA-256 values computed from the CRAN files on 2026-12-05.
 "(needs R)" = the test runs only on a computer with the private R installed (`-- --ignored`).
 

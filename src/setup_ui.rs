@@ -71,15 +71,25 @@ impl Setup {
         let set = move |s: Step| { *step.lock().unwrap() = s; ctx.request_repaint(); };
         set(Step::Working("Starting…".into(), 0.0));
         std::thread::spawn(move || {
-            let result = (|| -> Result<(), String> {
-                if !r_there { install_r(&root, &pin, file, &set)?; }
-                set(Step::Working(format!("Installing {} add-ons from the {} snapshot…", lock.packages.len(), lock.snapshot_date().unwrap_or("?")), 0.95));
-                let home = runtime::r_home(&root, &pin.r_version);
-                packages::restore(&home, &rbridge::private_library(&root, &pin.r_version), &lock).map(|_| ())
-            })();
+            let result = install_all(&root, &pin, &lock, r_there, file, &set);
             set(match result { Ok(()) => Step::Done, Err(e) => Step::Failed(e) });
         });
     }
+}
+
+/// R (unless it is there), then the locked add-ons.
+fn install_all(root: &std::path::Path, pin: &runtime::RPin, lock: &packages::Lock, r_there: bool, file: Option<PathBuf>, set: &impl Fn(Step)) -> Result<(), String> {
+    if !r_there { install_r(root, pin, file, set)?; }
+    set(Step::Working(format!("Installing {} add-ons from the {} snapshot…", lock.packages.len(), lock.snapshot_date().unwrap_or("?")), 0.95));
+    let home = runtime::r_home(root, &pin.r_version);
+    packages::restore(&home, &rbridge::private_library(root, &pin.r_version), lock).map(|_| ())
+}
+
+/// `pelican-stats --setup [R installer]`: the first-start setup without a window (used by CI).
+pub fn install_from_terminal(file: Option<PathBuf>) -> Result<(), String> {
+    let (root, pin, lock) = (runtime::default_root(), runtime::RPin::shipped()?, packages::Lock::shipped()?);
+    let there = matches!(runtime::detect(&root, &pin), runtime::RStatus::Found(_));
+    install_all(&root, &pin, &lock, there, file, &|s| if let Step::Working(t, _) = s { println!("{t}") })
 }
 
 /// Install R from a file, the copy shipped in the app, or the pinned download.
