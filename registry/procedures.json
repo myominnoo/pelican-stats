@@ -5,7 +5,7 @@
       "id": "summarize",
       "title": "Summary statistics",
       "stata_command": "summarize {variables}",
-      "r_function": "pelican_summarize",
+      "r_command": "pelican_summarize({variables}{options})",
       "arguments": [
         { "name": "variables", "type": "variable_list", "required": false }
       ],
@@ -20,7 +20,7 @@
       "id": "tabulate",
       "title": "Frequency table",
       "stata_command": "tabulate {row} {column}, {options}",
-      "r_function": "pelican_tabulate",
+      "r_command": "pelican_tabulate({row}{column}{options})",
       "arguments": [
         { "name": "row", "type": "variable", "required": true },
         { "name": "column", "type": "variable", "required": false },
@@ -38,7 +38,7 @@
       "id": "regress",
       "title": "Linear regression",
       "stata_command": "regress {outcome} {predictors}, {options}",
-      "r_function": "pelican_regress",
+      "r_command": "pelican_regress({outcome}{predictors}{options})",
       "arguments": [
         { "name": "outcome", "type": "variable", "required": true },
         { "name": "predictors", "type": "variable_list", "required": true },

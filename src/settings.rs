@@ -101,7 +101,7 @@ impl App {
         let pl = crate::pal(ui.ctx());
         card(ui, |ui| { caption(ui, "Private R"); self.setup.panel(ui, pl); });
         card(ui, |ui| {
-            caption(ui, "Your own R (for the r command, until the private R bridge is ready)");
+            caption(ui, "Your own R (for the r command, only while the private R is not installed)");
             row(ui, if self.r_connected { "Connected" } else { "Not found" }, 150.0, |ui| {
                 if look::button(ui, "Find automatically") {
                     self.rscript_path = detect_rscript().map(|p| p.display().to_string()).unwrap_or_default();

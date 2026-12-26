@@ -17,7 +17,7 @@ pub struct Procedure {
     pub id: String,
     pub title: String,
     pub stata_command: String,
-    pub r_function: String,
+    pub r_command: String,
     pub arguments: Vec<Argument>,
     pub checks: Vec<Check>,
     pub output_type: OutputType,
@@ -74,15 +74,65 @@ pub fn shipped() -> Result<Registry, String> {
     serde_json::from_str(PROCEDURES_JSON).map_err(|e| format!("procedures.json: {e}"))
 }
 
-pub fn selection(text: &str) -> Result<Selection, String> {
-    let json = text.trim().trim_start_matches("```json").trim_start_matches("```")
-        .trim_end_matches("```").trim();
-    serde_json::from_str(json).map_err(|e| format!("The AI returned invalid procedure JSON: {e}"))
+/// What the AI answered: steps from the registry, or a draft when nothing fits (never both).
+#[derive(Debug, Deserialize)]
+pub struct Plan {
+    #[serde(default)]
+    pub steps: Vec<Selection>,
+    #[serde(default)]
+    pub draft: Option<Draft>,
+}
+
+#[derive(Debug, Deserialize)]
+pub struct Draft { pub language: String, pub code: String }
+impl Draft {
+    /// As typed in the command box.
+    pub fn command(&self) -> String { if self.language.eq_ignore_ascii_case("r") { format!("r {}", self.code) } else { self.code.clone() } }
+}
+
+pub fn plan(text: &str) -> Result<Plan, String> {
+    let json = match (text.find('{'), text.rfind('}')) { (Some(a), Some(b)) if a < b => &text[a..=b], _ => text };
+    let mut plan: Plan = serde_json::from_str(json).map_err(|e| format!("The AI returned an answer that could not be read: {e}"))?;
+    plan.draft = plan.draft.filter(|d| !d.code.trim().is_empty());
+    if plan.draft.is_some() { plan.steps.clear(); }
+    if plan.steps.is_empty() && plan.draft.is_none() { return Err("The AI found no step for this request.".into()); }
+    Ok(plan)
+}
+
+/// The Stata command and the R command of a selection, from the procedure's templates.
+pub fn commands(registry: &Registry, selected: &Selection) -> Result<(String, String), String> {
+    let procedure = find_procedure(registry, selected)?;
+    let (mut stata, mut r) = (procedure.stata_command.clone(), procedure.r_command.clone());
+    let (mut stata_options, mut r_options) = (String::new(), String::new());
+    for argument in &procedure.arguments {
+        let value = selected.arguments.get(&argument.name).filter(|v| !v.is_null() && !value_is_empty(v));
+        if matches!(argument.kind, ArgumentType::Boolean) {
+            if value.and_then(Value::as_bool) == Some(true) {
+                stata_options.push_str(&format!(" {}", argument.name));
+                r_options.push_str(&format!(", {} = TRUE", argument.name));
+            }
+            continue;
+        }
+        let list = matches!(argument.kind, ArgumentType::VariableList);
+        let names = value.map(|v| variable_names(v, list)).transpose()?.unwrap_or_default();
+        if let Some(bad) = names.iter().find(|n| !crate::data::valid_name(n)) { return Err(format!("{bad:?} is not a variable name.")); }
+        let quoted: Vec<String> = names.iter().map(|n| format!("\"{n}\"")).collect();
+        let in_r = if names.is_empty() { String::new() } else if list { format!(", c({})", quoted.join(", ")) } else { format!(", {}", quoted[0]) };
+        let slot = format!("{{{}}}", argument.name);
+        stata = stata.replace(&slot, &names.join(" "));
+        r = r.replace(&slot, &in_r);
+    }
+    stata = stata.replace("{options}", stata_options.trim());
+    let stata = stata.split_whitespace().collect::<Vec<_>>().join(" ").replace(" ,", ",");
+    Ok((stata.trim_end_matches(',').to_string(), r.replace("{options}", &r_options).replace("(, ", "(")))
+}
+
+fn find_procedure<'a>(registry: &'a Registry, selected: &Selection) -> Result<&'a Procedure, String> {
+    registry.procedures.iter().find(|p| p.id == selected.procedure).ok_or_else(|| format!("Unknown procedure {:?}.", selected.procedure))
 }
 
 pub fn validate_args<'a>(registry: &'a Registry, selected: &Selection, data: &Dataset) -> Result<&'a Procedure, String> {
-    let procedure = registry.procedures.iter().find(|p| p.id == selected.procedure)
-        .ok_or_else(|| format!("Unknown procedure {:?}.", selected.procedure))?;
+    let procedure = find_procedure(registry, selected)?;
     for name in selected.arguments.keys() {
         if !procedure.arguments.iter().any(|argument| argument.name == *name) {
             return Err(format!("{} does not accept argument {name:?}.", procedure.id));
@@ -177,7 +227,7 @@ mod tests {
         );
         for p in registry.procedures {
             assert!(
-                !p.title.is_empty() && !p.stata_command.is_empty() && !p.r_function.is_empty()
+                !p.title.is_empty() && !p.stata_command.is_empty() && !p.r_command.is_empty()
             );
             assert!(
                 !p.arguments.is_empty()
@@ -197,6 +247,7 @@ mod tests {
             Var { name: "make".into(), label: String::new(), col: Col::Str(vec!["a".into(), "b".into(), "c".into(), "d".into()]).into() },
         ], ..Default::default() };
         let registry = shipped().unwrap();
+        let selection = |text: &str| serde_json::from_str::<Selection>(text);
         let valid = selection(r#"{"procedure":"regress","arguments":{"outcome":"price","predictors":["weight"]}}"#).unwrap();
         assert_eq!(super::validate_args(&registry, &valid, &data).unwrap().id, "regress");
         let wrong_type = selection(r#"{"procedure":"regress","arguments":{"outcome":"make","predictors":["weight"]}}"#).unwrap();

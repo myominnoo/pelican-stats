@@ -1,5 +1,6 @@
 mod ai;
 mod ai_meta;
+mod ai_run;
 mod bench;
 mod commands;
 mod data;
@@ -64,10 +65,13 @@ fn palette(dark: bool) -> Pal {
 }
 fn pal(ctx: &egui::Context) -> Pal { palette(ctx.style().visuals.dark_mode) }
 
+/// One line of History. AI steps also keep the R command (task D7).
+struct Entry { cmd: String, ok: bool, r: Option<String> }
+
 struct App {
     interp: Interp,
     log: Vec<(Kind, String)>,
-    history: Vec<(String, bool)>,
+    history: Vec<Entry>,
     hist_pos: Option<usize>,
     input: String,
     graph: Option<Graph>,
@@ -87,11 +91,12 @@ struct App {
     ai_backends: Vec<ai::Backend>,
     ai_selected: usize,
     ai_prompt: String,
-    ai_language: usize,
+    ai_mode_run: ai_run::Mode,
+    ai_run: Option<ai_run::Run>,
     ai_privacy: ai::Privacy,
     ai_mode: bool,
     ai_status: String,
-    ai_result: Option<Receiver<Result<String, String>>>,
+    ai_result: Option<Receiver<Result<registry::Plan, String>>>,
     registry: registry::Registry,
     show_ai: bool,
     last_graph: Option<Graph>,
@@ -105,7 +110,7 @@ struct App {
     ctx: egui::Context,
     /// The command running now, and the ones waiting for it.
     job: Option<jobs::Job>,
-    waiting: std::collections::VecDeque<String>,
+    waiting: std::collections::VecDeque<(String, Option<String>)>,
     r_new: bool,
 }
 
@@ -120,7 +125,7 @@ impl App {
             interp: Interp::new(), log: vec![], history: vec![], hist_pos: None, input: String::new(), graph: None,
             show_browser: false, selected_var: None, var_filter: String::new(), screenshot, frame: 0, focus_cmd: true, theme: 1, show_settings: false, settings_section: 0, text_size: TYPE_CODE,
             rscript_path, r_connected, r_status_detail,
-            ai_backends, ai_selected: 0, ai_prompt: String::new(), ai_language: 0, ai_privacy: ai::Privacy::default(), ai_mode: false,
+            ai_backends, ai_selected: 0, ai_prompt: String::new(), ai_mode_run: Default::default(), ai_run: None, ai_privacy: ai::Privacy::default(), ai_mode: false,
             ai_status, ai_result: None, registry, show_ai: false, last_graph: None, open_browser_next: false, renaming: None, settings_shown: false, setup: setup_ui::Setup::new(),
             ctx, job: None, waiting: Default::default(), r_new: false,
         };
@@ -203,28 +208,26 @@ impl App {
             return;
         };
         if request.is_empty() { return; }
-        let language = if self.ai_language == 0 { "Stata-style Pelican Stats command language" } else { "R" }.to_string();
         let context = ai::dataset_context(&self.interp.ds, self.ai_privacy);
-        let request = format!("{request}\n\nUse only this dataset context; do not invent values.\n{context}");
+        let request = request.to_string();
         let (tx, rx) = mpsc::channel();
-        std::thread::spawn(move || { let _ = tx.send(ai::generate(&backend, &request, &language)); });
+        std::thread::spawn(move || { let _ = tx.send(ai::plan(&backend, &request, &context)); });
+        self.ai_run = None;
         self.ai_result = Some(rx);
-        self.ai_status = "Writing a command…".into();
+        self.ai_status = "Choosing the steps…".into();
     }
 
     fn poll_ai(&mut self, ctx: &egui::Context) {
         let Some(rx) = &self.ai_result else { return; };
         match rx.try_recv() {
-            Ok(Ok(code)) => {
-                self.input = if self.ai_language == 0 { code } else { format!("r {code}") };
+            Ok(Ok(plan)) => {
+                self.ai_run = Some(ai_run::Run::new(plan, &self.registry));
                 self.ai_prompt.clear();
-                self.ai_mode = false;
-                self.ai_status = "Command ready to review. Press Enter to run it.".into();
+                self.ai_status.clear();
                 self.ai_result = None;
-                self.focus_cmd = true;
             }
             Ok(Err(error)) => { self.ai_status = error; self.ai_result = None; }
-            Err(mpsc::TryRecvError::Disconnected) => { self.ai_status = "The AI stopped before returning a command.".into(); self.ai_result = None; }
+            Err(mpsc::TryRecvError::Disconnected) => { self.ai_status = "The AI stopped before it answered.".into(); self.ai_result = None; }
             Err(mpsc::TryRecvError::Empty) => ctx.request_repaint_after(std::time::Duration::from_millis(80)),
         }
     }
@@ -234,6 +237,7 @@ impl eframe::App for App {
     fn update(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
         self.poll_job();
         self.poll_ai(ctx);
+        self.drive_ai();
         // a screenshot waits until its commands are done
         if self.job.is_none() || self.frame < 100 { self.frame += 1; }
         if let Some(path) = self.screenshot.clone() {
@@ -420,6 +424,7 @@ impl eframe::App for App {
                     if look::tool(ui, "Close", "Stop", true, false).on_hover_text("Stop this command and the ones waiting").clicked() { self.stop_job(); }
                 });
             }
+            self.ai_card(ui);
             if !self.ai_status.is_empty() && self.ai_mode {
                 ui.label(RichText::new(&self.ai_status).size(TYPE_SMALL).color(if self.ai_result.is_some() { pl.accent } else { pl.quiet }));
             }
@@ -428,10 +433,10 @@ impl eframe::App for App {
                 ui.horizontal(|ui| {
                     ui.set_min_height(28.0);
                     let busy = self.ai_result.is_some();
-                    let right = if self.ai_mode { 300.0 } else { 40.0 };
+                    let right = if self.ai_mode { 260.0 } else { 40.0 };
                     let w = ui.available_width() - right;
                     let (text, hint, font) = if self.ai_mode {
-                        (&mut self.ai_prompt, "Ask for a Stata command or R function. Press Enter to write it.", TextStyle::Body)
+                        (&mut self.ai_prompt, "Say what you want to know, e.g. does smoking lower birth weight? Press Enter.", TextStyle::Body)
                     } else {
                         (&mut self.input, "Type a command, e.g. summarize bwt. Press Enter to run it.", TextStyle::Monospace)
                     };
@@ -444,10 +449,10 @@ impl eframe::App for App {
                         let (b, resp) = ui.allocate_exact_size(egui::vec2(30.0, 28.0), if on { egui::Sense::click() } else { egui::Sense::hover() });
                         ui.painter().rect_filled(b, 6.0, if on { p.brand } else { p.side });
                         look::glyph(ui.painter(), b.center(), "Right", if on { p.on_accent } else { p.quiet });
-                        let tip = if self.ai_mode { "Write the command" } else { "Run" };
+                        let tip = if self.ai_mode { "Choose the steps" } else { "Run" };
                         if resp.on_hover_text(tip).clicked() && on { go = true; }
                         if self.ai_mode {
-                            look::seg(ui, &mut self.ai_language, &[(0usize, "Stata"), (1, "R")]);
+                            look::seg(ui, &mut self.ai_mode_run, &[(ai_run::Mode::ApproveEach, "Approve each"), (ai_run::Mode::RunAll, "Run all")]);
                         }
                     });
                     if go {
@@ -461,8 +466,8 @@ impl eframe::App for App {
                     if !self.ai_mode && response.has_focus() && !self.history.is_empty() && !ui.input(|i| i.modifiers.shift) {
                         let (up, down) = ui.input(|i| (i.key_pressed(egui::Key::ArrowUp), i.key_pressed(egui::Key::ArrowDown)));
                         let n = self.history.len();
-                        if up { let q = self.hist_pos.map(|q| q.saturating_sub(1)).unwrap_or(n - 1); self.hist_pos = Some(q); self.input = self.history[q].0.clone(); }
-                        if down { match self.hist_pos { Some(q) if q + 1 < n => { self.hist_pos = Some(q + 1); self.input = self.history[q + 1].0.clone(); } _ => { self.hist_pos = None; self.input.clear(); } } }
+                        if up { let q = self.hist_pos.map(|q| q.saturating_sub(1)).unwrap_or(n - 1); self.hist_pos = Some(q); self.input = self.history[q].cmd.clone(); }
+                        if down { match self.hist_pos { Some(q) if q + 1 < n => { self.hist_pos = Some(q + 1); self.input = self.history[q + 1].cmd.clone(); } _ => { self.hist_pos = None; self.input.clear(); } } }
                     }
                 });
             });
@@ -581,9 +586,10 @@ impl eframe::App for App {
             ui.set_min_height(ui.available_height());
             look::caption(ui, "History");
             egui::ScrollArea::vertical().stick_to_bottom(true).show(ui, |ui| {
-                for (i, (c, ok)) in self.history.iter().enumerate() {
+                for (i, Entry { cmd: c, ok, r: in_r }) in self.history.iter().enumerate() {
                     let t = RichText::new(format!("{:>3}  {c}", i + 1)).monospace().color(if *ok { pl.txt } else { pl.err });
-                    let r = ui.add(egui::Label::new(t).truncate().sense(egui::Sense::click())).on_hover_text(format!("{c}\nClick to copy, double-click to run"));
+                    let r = ui.add(egui::Label::new(t).truncate().sense(egui::Sense::click())).on_hover_text(format!("{c}{}\nClick to copy, double-click to run", in_r.as_ref().map(|r| format!("\nIn R: {r}\nRight-click to copy the R command")).unwrap_or_default()));
+                    if let (true, Some(code)) = (r.secondary_clicked(), in_r) { self.input = format!("r {code}"); }
                     if r.double_clicked() { run.push(c.clone()); } else if r.clicked() { self.input = c.clone(); }
                 }
             });

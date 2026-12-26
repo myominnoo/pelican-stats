@@ -98,9 +98,9 @@ Rule (owner 2026-12-05): add R add-ons one at a time, only when a feature needs 
 | D3 | [x] | F | Add the privacy setting. The default is "metadata only". Only Settings can change it. | `src/ai.rs`, `src/main.rs` | `cargo test ai::no_raw_data` |
 | D4 | [x] | F | Add the procedure registry with 3 entries (summarize, tabulate, regress). Each entry has: id, title, Stata command, R function, typed arguments, checks, output type, example prompts, version. | `registry/procedures.json`, `src/registry.rs`, `src/main.rs` | `cargo test registry::loads` |
 | D5 | [x] | F | Let the AI select an entry and fill its arguments. Check the arguments against the dataset. | `src/ai.rs`, `src/registry.rs` | `cargo test registry::validate_args` |
-| D6 | [ ] | F | Add two run modes: "approve each step" and "run all". "Run all" stops at an error or a failed check and shows a summary. | `src/ai.rs`, `src/main.rs` | `cargo test ai::run_modes` |
-| D7 | [ ] | F | Save each AI step in History as a Stata command and an R command. | `src/ai.rs`, `src/main.rs` | `cargo test ai::records_commands` |
-| D8 | [ ] | F | When no entry fits, show AI code in "draft" mode only. Never run draft code automatically. | `src/ai.rs`, `src/main.rs` | `cargo test ai::draft_never_runs` |
+| D6 | [x] | F | Add two run modes: "approve each step" and "run all". "Run all" stops at an error or a failed check and shows a summary. | `src/ai.rs`, `src/main.rs` | `cargo test ai::run_modes` |
+| D7 | [x] | F | Save each AI step in History as a Stata command and an R command. | `src/ai.rs`, `src/main.rs` | `cargo test ai::records_commands` |
+| D8 | [x] | F | When no entry fits, show AI code in "draft" mode only. Never run draft code automatically. | `src/ai.rs`, `src/main.rs` | `cargo test ai::draft_never_runs` |
 
 ## Phase E — Tier-1 commands (approximately 50)
 | # | St | Type | Task | Files | Verify |

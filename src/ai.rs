@@ -27,6 +27,8 @@ pub fn dataset_context(data: &crate::data::Dataset, privacy: Privacy) -> String 
     context
 }
 
+const CLAUDE_MODEL: &str = "claude-haiku-5-5";
+
 #[derive(Clone, Copy, PartialEq)]
 pub enum BackendKind { Provider, Harness }
 
@@ -136,6 +138,19 @@ mod detect_tests {
 }
 
 #[cfg(test)]
+/// Needs an AI on this computer: a plain question becomes valid steps for the example data.
+/// Sends only the description of the made-up example data.
+#[test]
+#[ignore]
+fn live_plan() {
+    let Some(backend) = detect().into_iter().find(|b| b.name == "Claude Code") else { return };
+    let (data, registry) = (crate::data::example_cars(), crate::registry::shipped().unwrap());
+    let context = dataset_context(&data, Privacy::MetadataOnly);
+    let plan = plan(&backend, "Describe price and mpg, then model price from mpg and weight", &context).unwrap();
+    assert!(plan.steps.len() >= 2, "{plan:?}");
+    for s in &plan.steps { println!("{:?}", crate::registry::commands(&registry, s).unwrap()); crate::registry::validate_args(&registry, s, &data).unwrap(); }
+}
+
 #[test]
 fn no_raw_data() {
     use crate::data::{Col, Dataset, Var};
@@ -162,67 +177,45 @@ fn find_program(name: &str) -> Option<PathBuf> {
     std::env::var_os("PATH").into_iter().flat_map(|p| std::env::split_paths(&p).collect::<Vec<_>>()).map(|d| d.join(&executable)).find(|p| p.is_file())
 }
 
-pub fn generate(backend: &Backend, request: &str, language: &str) -> Result<String, String> {
+/// Ask the AI for steps from the procedure registry, or a draft when none fits.
+pub fn plan(backend: &Backend, request: &str, context: &str) -> Result<crate::registry::Plan, String> {
     let prompt = format!(
-        "You write {language} code for Pelican Stats. Return only the command or R code, without Markdown fences or explanation. Do not run anything. The person asks: {request}"
+        "Choose the statistical procedures for the person's request, in order. Use only the procedures listed. \
+         Return only JSON: {{\"steps\":[{{\"procedure\":\"id\",\"arguments\":{{...}}}}]}}. Use arrays for variable lists and booleans for switches. \
+         Use only variables in the dataset. If no listed procedure fits, return {{\"steps\":[],\"draft\":{{\"language\":\"stata\" or \"r\",\"code\":\"...\"}}}}; \
+         in R code the dataset is the data frame pelican_data. Do not run anything.\n\nProcedures:\n{}\n\nPerson's request:\n{request}\n\n{context}",
+        crate::registry::PROCEDURES_JSON
     );
     let answer = match &backend.driver {
         Driver::OpenAi { base, model, key } => openai(base, model, key.as_deref(), &prompt),
         Driver::Anthropic { key } => anthropic(key, &prompt),
         Driver::Harness { program, adapter } => harness(program, *adapter, &prompt),
     }?;
-    let cleaned = answer.trim().trim_start_matches("```stata").trim_start_matches("```r").trim_start_matches("```").trim_end_matches("```").trim().to_string();
-    if cleaned.is_empty() { Err("The AI returned no command.".into()) } else { Ok(cleaned) }
+    crate::registry::plan(&answer)
 }
 
-pub fn select_procedure(backend: &Backend, request: &str, data: &crate::data::Dataset, privacy: Privacy) -> Result<crate::registry::Selection, String> {
-    let registry = crate::registry::shipped()?;
-    let prompt = format!(
-        "Select exactly one supported procedure for the person's request. Return only JSON shaped as {{\"procedure\":\"id\",\"arguments\":{{...}}}}. Use arrays for variable lists and booleans for switches. Do not invent variables.\n\nProcedures:\n{}\n\nPerson's request:\n{}\n\n{}",
-        crate::registry::PROCEDURES_JSON, request, dataset_context(data, privacy)
-    );
-    let answer = match &backend.driver {
-        Driver::OpenAi { base, model, key } => openai(base, model, key.as_deref(), &prompt),
-        Driver::Anthropic { key } => anthropic(key, &prompt),
-        Driver::Harness { program, adapter } => harness(program, *adapter, &prompt),
-    }?;
-    let selected = crate::registry::selection(&answer)?;
-    crate::registry::validate_args(&registry, &selected, data)?;
-    Ok(selected)
-}
-
-fn curl_json(url: &str, headers: &[String], body: &str) -> Result<String, String> {
-    let mut command = Command::new("curl");
-    command.args(["--silent", "--show-error", "--fail-with-body", "--max-time", "90", "-X", "POST", url, "-H", "Content-Type: application/json"]);
-    for header in headers { command.args(["-H", header]); }
-    let mut child = command.args(["--data-binary", "@-"]).stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::piped()).spawn().map_err(|e| format!("Could not start curl: {e}"))?;
-    child.stdin.as_mut().ok_or("Could not open the AI request.")?.write_all(body.as_bytes()).map_err(|e| e.to_string())?;
-    let output = child.wait_with_output().map_err(|e| e.to_string())?;
-    if !output.status.success() {
-        let detail = String::from_utf8_lossy(&output.stderr);
-        let body = String::from_utf8_lossy(&output.stdout);
-        return Err(format!("AI request failed: {}", if detail.trim().is_empty() { body.trim() } else { detail.trim() }));
-    }
-    String::from_utf8(output.stdout).map_err(|e| format!("The AI returned unreadable data: {e}"))
+/// POST JSON and return the text at `at` in the answer.
+fn post(url: &str, headers: &[(&str, String)], body: serde_json::Value, at: &str) -> Result<String, String> {
+    let mut request = ureq::post(url).timeout(Duration::from_secs(90)).set("Content-Type", "application/json");
+    for (name, value) in headers { request = request.set(name, value); }
+    let text = match request.send_string(&body.to_string()) {
+        Ok(r) | Err(ureq::Error::Status(_, r)) => r.into_string().map_err(|e| format!("The AI returned unreadable data: {e}"))?,
+        Err(e) => return Err(format!("AI request failed: {e}")),
+    };
+    let json: serde_json::Value = serde_json::from_str(&text).map_err(|_| "The AI service did not answer with JSON.".to_string())?;
+    json.pointer(at).and_then(|v| v.as_str()).map(String::from)
+        .ok_or_else(|| json.pointer("/error/message").and_then(|v| v.as_str()).unwrap_or("The AI response did not contain an answer.").to_string())
 }
 
 fn openai(base: &str, model: &str, key: Option<&str>, prompt: &str) -> Result<String, String> {
-    let mut headers = Vec::new();
-    if let Some(key) = key { headers.push(format!("Authorization: Bearer {key}")); }
-    let body = format!(r#"{{"model":"{}","messages":[{{"role":"user","content":"{}"}}]}}"#, json_escape(model), json_escape(prompt));
-    let value = curl_json(&format!("{}/chat/completions", base.trim_end_matches('/')), &headers, &body)?;
-    json_string(&value, "content").ok_or_else(|| api_error(&value))
+    let headers: Vec<_> = key.map(|k| ("Authorization", format!("Bearer {k}"))).into_iter().collect();
+    post(&format!("{}/chat/completions", base.trim_end_matches('/')), &headers,
+        serde_json::json!({ "model": model, "messages": [{ "role": "user", "content": prompt }] }), "/choices/0/message/content")
 }
 
 fn anthropic(key: &str, prompt: &str) -> Result<String, String> {
-    let headers = vec![format!("x-api-key: {key}"), "anthropic-version: 2023-06-01".into()];
-    let body = format!(r#"{{"model":"claude-3-5-haiku-latest","max_tokens":1024,"messages":[{{"role":"user","content":"{}"}}]}}"#, json_escape(prompt));
-    let value = curl_json("https://api.anthropic.com/v1/messages", &headers, &body)?;
-    json_string(&value, "text").ok_or_else(|| api_error(&value))
-}
-
-fn api_error(value: &str) -> String {
-    json_string(value, "message").unwrap_or_else(|| "The AI response did not contain a command.".into())
+    post("https://api.anthropic.com/v1/messages", &[("x-api-key", key.to_string()), ("anthropic-version", "2023-06-01".into())],
+        serde_json::json!({ "model": CLAUDE_MODEL, "max_tokens": 4096, "messages": [{ "role": "user", "content": prompt }] }), "/content/0/text")
 }
 
 fn harness(program: &Path, adapter: Harness, prompt: &str) -> Result<String, String> {
@@ -240,43 +233,8 @@ fn harness(program: &Path, adapter: Harness, prompt: &str) -> Result<String, Str
     }
     let text = String::from_utf8_lossy(&output.stdout).trim().to_string();
     if matches!(adapter, Harness::Gemini) {
-        return json_string(&text, "response").ok_or_else(|| api_error(&text));
+        let json: serde_json::Value = serde_json::from_str(&text).map_err(|_| "Gemini did not answer with JSON.".to_string())?;
+        return json["response"].as_str().map(String::from).ok_or_else(|| "Gemini returned no answer.".into());
     }
     Ok(text)
-}
-
-fn json_escape(text: &str) -> String {
-    let mut out = String::with_capacity(text.len() + 16);
-    for c in text.chars() {
-        match c {
-            '"' => out.push_str("\\\""), '\\' => out.push_str("\\\\"), '\n' => out.push_str("\\n"),
-            '\r' => out.push_str("\\r"), '\t' => out.push_str("\\t"), c if c < ' ' => out.push(' '), c => out.push(c),
-        }
-    }
-    out
-}
-
-fn json_string(text: &str, key: &str) -> Option<String> {
-    let marker = format!("\"{key}\"");
-    let tail = text.split(&marker).nth(1)?;
-    let tail = tail.split_once(':')?.1.trim_start();
-    let mut chars = tail.chars();
-    if chars.next()? != '"' { return None; }
-    let mut out = String::new();
-    let mut escaped = false;
-    while let Some(c) = chars.next() {
-        if escaped {
-            match c {
-                'n' => out.push('\n'), 'r' => out.push('\r'), 't' => out.push('\t'),
-                '"' => out.push('"'), '\\' => out.push('\\'), '/' => out.push('/'),
-                'u' => {
-                    let code: String = chars.by_ref().take(4).collect();
-                    if let Ok(value) = u32::from_str_radix(&code, 16) { if let Some(ch) = char::from_u32(value) { out.push(ch); } }
-                }
-                other => out.push(other),
-            }
-            escaped = false;
-        } else if c == '\\' { escaped = true; } else if c == '"' { return Some(out); } else { out.push(c); }
-    }
-    None
 }
