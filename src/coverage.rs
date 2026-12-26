@@ -23,7 +23,7 @@ mod tests {
     #[test]
     fn valid() {
         let rows = rows();
-        let tests = ["commands.rs", "ado.rs", "frames.rs", "rcmd.rs", "report.rs"].map(|f| { let t = std::fs::read_to_string(Path::new(env!("CARGO_MANIFEST_DIR")).join("src").join(f)).unwrap(); t.split("mod tests").nth(1).unwrap_or("").to_string() }).join(" ");
+        let tests = ["commands.rs", "ado.rs", "frames.rs", "rcmd.rs", "report.rs", "mata.rs"].map(|f| { let t = std::fs::read_to_string(Path::new(env!("CARGO_MANIFEST_DIR")).join("src").join(f)).unwrap(); t.split("mod tests").nth(1).unwrap_or("").to_string() }).join(" ");
         let mut seen = std::collections::HashSet::new();
         for r in &rows {
             assert!(seen.insert(&r.command), "{} is listed twice", r.command);
@@ -34,7 +34,7 @@ mod tests {
                 assert!(code.split_whitespace().any(|w| w == r.command), "{} does not run {}", r.benchmark, r.command);
             }
             assert_eq!(r.source == "Stata 14.1" || r.source == "R", !r.benchmark.is_empty(), "{}: a benchmark needs its source, Stata 14.1 or R", r.command);
-            let known = crate::commands::is_builtin(&r.command) || r.command == "mata" || r.command.starts_with("mata ");
+            let known = crate::commands::is_builtin(&r.command) || ["mata", "matrix"].contains(&r.command.as_str());
             if r.source == "app tests" { assert!(tests.contains(&r.command), "no test uses {}", r.command); }
             assert_eq!(known, r.status != "missing", "{}: status and program differ", r.command);
         }

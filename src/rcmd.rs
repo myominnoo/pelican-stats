@@ -58,6 +58,8 @@ pub fn options(text: &str) -> Result<Vec<(String, Option<String>)>, String> {
     Ok(out)
 }
 
+/// Text of several lines as an R string (written on one line).
+pub fn quote_lines(s: &str) -> String { format!("\"{}\"", s.replace('\\', "\\\\").replace('"', "\\\"").replace('\r', "").replace('\n', "\\n")) }
 pub fn quote(s: &str) -> String { format!("\"{}\"", s.replace('\\', "\\\\").replace('"', "\\\"").replace(['\n', '\r'], " ")) }
 
 /// Row numbers as R code: `c(1:5, 8)`.

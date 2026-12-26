@@ -1071,6 +1071,7 @@ Programming
   local a 1 · global b 2 · scalar s = r(mean) · display exp · do \"file.do\"
   foreach v of varlist a b { ... } · forvalues i = 1/10 { ... } · while · if / else
   program define name ... end · syntax · args · return · capture · quietly · preserve · restore
+  mata: exp · mata ... end    matrix language · matrix A = (1, 2 \\ 3, 4) · matrix list A
   r <code>                  your own R code; pelican_data is the active dataset
 Expressions: + - * / ^  == != < > <= >=  & | !  x[_n-1]  _n _N  ln() exp() sqrt() round() cond() sum()
   inrange() inlist() missing() min() max() substr() subinstr() normal() invnormal() runiform() rnormal()";

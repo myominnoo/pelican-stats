@@ -294,6 +294,7 @@ impl Interp {
                 let (name, e) = rest.split_once('=').ok_or("syntax: scalar name = expression")?;
                 let v = self.value(e)?; self.ado.scalars.insert(name.trim().into(), v);
             }
+            w if is(w, "matrix", 3) => self.matrix(rest, o)?,
             w if is(w, "display", 2) => self.display(rest, o)?,
             "return" | "ereturn" | "sreturn" => self.return_value(word, rest)?,
             "exit" => { let code = rest.trim(); if !code.is_empty() && code != "0" && !code.starts_with(',') { return Err(format!("exit {code}")); } return Ok(Flow::Exit); }
@@ -383,6 +384,26 @@ impl Interp {
             if let Some(n) = program_start(&lines[i]) { let (body, next) = until_end(&lines, i + 1)?; self.ado.programs.insert(n.to_string(), Arc::new(body.to_vec())); i = next; } else { i += 1; }
         }
         Ok(())
+    }
+
+    /// The macros, scalars and stored results as an R list, for Mata's st_ functions.
+    pub fn mata_state(&self) -> String {
+        let q = crate::rcmd::quote;
+        let list = |x: Vec<(&String, String)>| format!("list({})", x.into_iter().map(|(k, v)| format!("{} = {v}", q(k))).collect::<Vec<_>>().join(",\n"));
+        let macros = |m: &HashMap<String, String>| list(m.iter().filter(|(k, _)| !k.is_empty()).map(|(k, v)| (k, q(v))).collect());
+        let values = |m: &Results| list(m.iter().map(|(k, v)| (k, match v { Value::Num(x) if x.is_finite() => format!("{x:e}"), Value::Num(_) => "NA_real_".into(), Value::Str(s) => q(s) })).collect());
+        format!("list(`local` = {}, global = {}, scalar = {}, r = {}, e = {})", self.ado.locals.last().map_or("list()".into(), macros), macros(&self.ado.globals), values(&self.ado.scalars), values(&self.ado.r), values(&self.ado.e))
+    }
+    /// Something Mata code set: kind, name, value.
+    pub fn ado_set(&mut self, kind: &str, name: &str, v: Value) {
+        match kind {
+            "local" => self.set_local(name, text_of(&v)),
+            "global" => { self.ado.globals.insert(name.into(), text_of(&v)); }
+            "scalar" => { self.ado.scalars.insert(name.into(), v); }
+            "r" => { self.ado.r.insert(name.into(), v); }
+            "e" => { self.ado.e.insert(name.into(), v); }
+            _ => {}
+        }
     }
 
     // ---- macros
@@ -655,7 +676,6 @@ impl Interp {
     }
 }
 
-impl Interp { fn mata(&mut self, _: &str, _: &mut Out) -> Result<(), String> { Err("mata: not yet".into()) } }
 fn text_of(v: &Value) -> String { match v { Value::Num(x) => number(*x), Value::Str(s) => s.clone() } }
 
 /// Split what follows `display` into strings, formats, words such as _n, and expressions.

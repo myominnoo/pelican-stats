@@ -133,11 +133,11 @@ Rule for E3 onward: when a result cannot be the same by design (random numbers, 
 ## Phase H — Mata interpreter (our own code, subset first)
 | # | St | Type | Task | Files | Verify |
 |---|---|---|---|---|---|
-| H1 | [ ] | F | Parse Mata expressions and matrices. Do the maths in R. | `src/mata.rs`, `runtime/pelican/mata.R`, `src/main.rs` | `cargo test mata::matrix_ops` |
-| H2 | [ ] | F | Add data access: `st_data`, `st_view`, `st_store`, `st_matrix`. | `src/mata.rs`, `runtime/pelican/mata.R` | `cargo test mata::st_functions` (needs R) |
-| H3 | [ ] | F | Add `invsym` and `cholesky`. | `runtime/pelican/mata.R` | `cargo test mata::linear_algebra` (needs R) |
-| H4 | [ ] | F | Add `optimize` and `moptimize`. | `runtime/pelican/mata.R`, `src/mata.rs` | `cargo test mata::optimize` (needs R) |
-| H5 | [ ] | F | Add Mata rows to the coverage list. Put pointers, classes, structs and `.mo` libraries in tier 3. | `bench/coverage.csv` | `cargo test coverage::valid` |
+| H1 | [x] | F | Parse Mata expressions and matrices. Do the maths in R. | `src/mata.rs`, `runtime/pelican/mata.R`, `src/main.rs` | `cargo test mata::tests::matrix_ops` |
+| H2 | [x] | F | Add data access: `st_data`, `st_view`, `st_store`, `st_matrix`. | `src/mata.rs`, `runtime/pelican/mata.R` | `cargo test mata::tests::st_functions -- --ignored` (needs R) |
+| H3 | [x] | F | Add `invsym` and `cholesky`. | `runtime/pelican/mata.R` | `cargo test mata::tests::linear_algebra -- --ignored` (needs R) |
+| H4 | [x] | F | Add `optimize` and `moptimize`. | `runtime/pelican/mata.R`, `src/mata.rs` | `cargo test mata::tests::optimize -- --ignored` (needs R) |
+| H5 | [x] | F | Add Mata rows to the coverage list. Put pointers, classes, structs and `.mo` libraries in tier 3. | `bench/coverage.csv` | `cargo test coverage::tests::valid` |
 
 ## Phase I — Node board
 Plan only. Do not divide into tasks until the owner asks.

@@ -76,3 +76,9 @@ table1,2,done,by median nop nototal digits title export,,app tests,"own command"
 etable,2,partial,estimates level eform title export,,app tests,"layout is our own"
 estimates,2,partial,store dir clear,,app tests,"restore table"
 report,2,done,title replace,,app tests,"own command"
+matrix,1,partial,"define list drop",,app tests,"rownames colnames and the other subcommands"
+mata,2,partial,"expressions functions loops st_data st_view st_store st_matrix st_local st_numscalar invsym cholesky optimize moptimize",,app tests,"st_view gives a copy: use st_store to change data; moptimize lf lf0 gf0 only; no stata()"
+mata pointers,3,missing,,,,"only &f() to name an evaluator works"
+mata structures,3,missing,,,,
+mata classes,3,missing,,,,
+mata .mo libraries,3,missing,,,,

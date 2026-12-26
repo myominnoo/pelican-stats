@@ -16,6 +16,7 @@ mod jobs;
 mod look;
 #[cfg(test)]
 mod look_tests;
+mod mata;
 /// What look.rs asks the app for: its icon, for the title-bar mark.
 mod platform {
     pub fn icon() -> (Vec<u8>, u32, u32) {
