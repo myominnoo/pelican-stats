@@ -31,6 +31,9 @@ pub struct Argument {
     #[serde(rename = "type")]
     pub kind: ArgumentType,
     pub required: bool,
+    /// A variable given as an option: `by(smoke)` in Stata, `by = "smoke"` in R.
+    #[serde(default)]
+    pub option: bool,
 }
 
 #[derive(Debug, Deserialize)]
@@ -118,6 +121,13 @@ pub fn commands(registry: &Registry, selected: &Selection) -> Result<(String, St
         if let Some(bad) = names.iter().find(|n| !crate::data::valid_name(n)) { return Err(format!("{bad:?} is not a variable name.")); }
         let quoted: Vec<String> = names.iter().map(|n| format!("\"{n}\"")).collect();
         let in_r = if names.is_empty() { String::new() } else if list { format!(", c({})", quoted.join(", ")) } else { format!(", {}", quoted[0]) };
+        if argument.option {
+            if !names.is_empty() {
+                stata_options.push_str(&format!(" {}({})", argument.name, names.join(" ")));
+                r_options.push_str(&format!(", {} = \"{}\"", argument.name, names.join(" ")));
+            }
+            continue;
+        }
         let slot = format!("{{{}}}", argument.name);
         stata = stata.replace(&slot, &names.join(" "));
         r = r.replace(&slot, &in_r);
@@ -216,15 +226,11 @@ mod tests {
     fn loads() {
         let registry = shipped().unwrap();
         assert_eq!(registry.version, 1);
-        assert_eq!(registry.procedures.len(), 3);
-        assert_eq!(
-            registry
-                .procedures
-                .iter()
-                .map(|p| p.id.as_str())
-                .collect::<Vec<_>>(),
-            ["summarize", "tabulate", "regress"]
-        );
+        for id in ["summarize", "tabulate", "regress", "logistic", "ttest"] { assert!(registry.procedures.iter().any(|p| p.id == id), "{id}"); }
+        // every entry runs a command of the app; a variable given as an option reaches both forms
+        assert!(registry.procedures.iter().all(|p| crate::rcmd::find(p.stata_command.split(' ').next().unwrap()).is_some()));
+        let t: Selection = serde_json::from_str(r#"{"procedure":"ttest","arguments":{"outcome":"bwt","by":"smoke","unequal":true}}"#).unwrap();
+        assert_eq!(commands(&registry, &t).unwrap(), ("ttest bwt, by(smoke) unequal".to_string(), r#"pelican_ttest("bwt", by = "smoke", unequal = TRUE)"#.to_string()));
         for p in registry.procedures {
             assert!(
                 !p.title.is_empty() && !p.stata_command.is_empty() && !p.r_command.is_empty()

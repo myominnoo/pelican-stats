@@ -1,0 +1,67 @@
+command,tier,status,options,benchmark,checked against,not done or different
+use,1,done,"any file type rio reads",,app tests,"clear is not needed: datasets are added"
+save,1,done,replace,,app tests,
+sysuse,1,done,dir,,app tests,"own example studies, not Stata's"
+import,1,partial,delimited,,app tests,"import excel: use the use command"
+describe,1,done,,,app tests,
+list,1,done,if in,,app tests,"no options"
+count,1,done,if in,,app tests,
+generate,1,done,"if in by _n _N x[_n-1] sum()",,app tests,"dates and storage types other than str"
+replace,1,done,if in by,,app tests,
+egen,1,partial,"mean total count sd min max median iqr pctile rank group tag row*",,app tests,"other functions"
+drop,1,done,if in by,,app tests,
+keep,1,done,if in by,,app tests,
+rename,1,partial,,,app tests,"one variable at a time"
+label,1,done,variable data define values list,,app tests,
+sort,1,done,,,app tests,"stable order for ties"
+gsort,1,done,,,app tests,
+set,1,partial,obs seed,,app tests,"random numbers differ from Stata by design; set seed makes them repeatable"
+summarize,1,done,detail meanonly fweight,summarize,Stata 14.1,"aweight iweight"
+tabulate,1,done,chi2 lrchi2 exact V gamma row column cell missing nolabel sort summarize generate,tables,R,"weights other than fweight"
+tab1,1,done,as tabulate,tables,R,
+tabstat,1,done,statistics by columns nototal,,app tests,
+ci,1,done,means proportions exact wald wilson level,tables,R,
+codebook,1,partial,compact,,app tests,
+misstable,1,partial,summarize,,app tests,"patterns"
+correlate,1,done,covariance means,tables,R,
+pwcorr,1,done,sig obs star bonferroni,tables,R,
+spearman,1,done,stats pw,tables,R,
+cc,1,partial,level or woolf,tables,R,"strata by(); limits by Woolf's method"
+cs,1,partial,level or,tables,R,"strata by()"
+regress,1,done,noconstant robust vce(cluster) beta level,models,R,"aweight pweight"
+logit,1,done,noconstant robust vce(cluster) or offset level,models,R,
+logistic,1,done,robust vce(cluster) coef offset level,models,R,
+probit,1,done,noconstant robust vce(cluster) level,models,R,
+poisson,1,done,irr exposure offset robust vce(cluster) level,models,R,
+predict,1,done,xb pr residuals stdp n hr,models,R,
+test,1,partial,"coefficients equal to 0 or a number",models,R,"tests of several equations"
+testparm,1,done,,models,R,
+lincom,1,done,or hr irr eform level,models,R,
+margins,1,partial,"factor levels, dydx()",,app tests,"at() and interactions of margins"
+estat,1,partial,ic vce vif hettest gof classification roc,models,R,
+ttest,1,done,by unequal welch level unpaired,hypothesis,R,
+prtest,1,done,by level,hypothesis,R,
+sdtest,1,done,by level,hypothesis,R,
+oneway,1,done,tabulate bonferroni scheffe sidak,hypothesis,R,
+ranksum,1,done,by porder,hypothesis,R,"exact p-values"
+signrank,1,done,,hypothesis,R,"exact p-values"
+kwallis,1,done,by,hypothesis,R,
+swilk,1,done,,hypothesis,R,
+stset,1,partial,failure,survival,R,"enter() id() origin() scale()"
+sts,1,partial,list test by,survival,R,
+stcox,1,done,nohr efron robust vce(cluster) level,survival,R,"tvc strata"
+merge,1,done,1:1 m:1 1:m keep keepusing update replace nogenerate generate,,app tests,
+append,1,done,generate,,app tests,
+reshape,1,done,long wide i j string,,app tests,
+collapse,1,done,all common statistics by,,app tests,"weights"
+contract,1,done,freq,,app tests,
+expand,1,done,,,app tests,
+recode,1,done,rules generate prefix,,app tests,
+encode,1,done,generate,,app tests,
+decode,1,done,generate,,app tests,
+destring,1,done,replace generate force ignore,,app tests,
+tostring,1,done,replace generate,,app tests,
+duplicates,1,done,report list tag drop,,app tests,
+order,1,done,last after before,,app tests,
+xtile,1,done,nquantiles,,app tests,
+frame,2,done,list change copy rename drop,,app tests,

@@ -2,7 +2,9 @@ mod ai;
 mod ai_meta;
 mod ai_run;
 mod bench;
+mod ado;
 mod commands;
+mod coverage;
 mod data;
 mod download;
 mod expr;
@@ -23,6 +25,7 @@ mod platform {
 mod packages;
 mod project;
 mod rbridge;
+mod rcmd;
 mod registry;
 mod runtime;
 mod settings;
@@ -298,7 +301,7 @@ impl eframe::App for App {
                 });
                 ui.menu_button("Statistics", |ui| {
                     let v = self.selected_var.and_then(|i| self.interp.ds.vars.get(i)).map(|v| v.name.clone()).unwrap_or_default();
-                    for (l, c) in [("Summary statistics", format!("summarize {v}")), ("Detailed summary", format!("summarize {v}, detail")), ("Frequency table", format!("tabulate {v}")), ("Correlation matrix", "correlate".into())] {
+                    for (l, c) in [("Summary statistics", format!("summarize {v}")), ("Detailed summary", format!("summarize {v}, detail")), ("Frequency table", format!("tabulate {v}")), ("Codebook", format!("codebook {v}")), ("Missing values", "misstable summarize".into())] {
                         if ui.button(l).clicked() { ui.close_menu(); self.submit(c); }
                     }
                 });
@@ -887,6 +890,13 @@ fn main() -> eframe::Result<()> {
             Err(e) => { eprintln!("{e}"); std::process::exit(1); }
         }
         return Ok(());
+    }
+    // run a do-file without a window: pelican-stats --do analysis.do
+    if let Some(i) = args.iter().position(|a| a == "--do") {
+        let text = args.get(i + 1).ok_or("--do needs a file".to_string()).and_then(|f| std::fs::read_to_string(f).map_err(|e| format!("{f}: {e}")));
+        let out = match text { Ok(t) => commands::Interp::new().run(&t), Err(e) => commands::Out::error("do", &e) };
+        for (_, line) in &out.lines { println!("{line}"); }
+        std::process::exit(i32::from(out.lines.iter().any(|l| l.0 == commands::Kind::Err)));
     }
     let shot = args.iter().position(|a| a == "--screenshot").and_then(|i| args.get(i + 1).cloned());
     let mut vp = egui::ViewportBuilder::default().with_inner_size([1280.0, 800.0]).with_title("Pelican Stats");

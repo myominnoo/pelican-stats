@@ -58,6 +58,8 @@ pub struct Dataset {
     pub changed: bool,
     /// Edited since R last had this copy.
     pub stale: bool,
+    /// While `by group:` runs: each row's group, as (first row, number of rows).
+    pub by: Option<Arc<Vec<(usize, usize)>>>,
 }
 
 impl Dataset {
@@ -137,6 +139,38 @@ pub fn fmt_g(x: f64) -> String {
     let s = format!("{:.*}", (6 - a.log10().floor() as i32).clamp(0, 7) as usize, x);
     let s = s.trim_end_matches('0').trim_end_matches('.');
     s.to_string()
+}
+
+/// A value shown with a Stata format: `%9.2f`, `%-10s`, `%12.0fc`, `%9.0g`, `%8.3e`, `%05.0f`.
+pub fn format_as(format: &str, v: &Value) -> Result<String, String> {
+    let bad = || format!("invalid format {format}");
+    let f = format.trim().strip_prefix('%').ok_or_else(bad)?;
+    let (left, f) = f.strip_prefix('-').map_or((false, f), |r| (true, r));
+    let split = f.find(|c: char| c.is_ascii_alphabetic()).ok_or_else(bad)?;
+    let (size, kind) = f.split_at(split);
+    let (w, d) = size.split_once('.').unwrap_or((size, "0"));
+    let (width, digits): (usize, usize) = (if w.is_empty() { 0 } else { w.parse().map_err(|_| bad())? }, d.parse().map_err(|_| bad())?);
+    if width > 300 || digits > 30 { return Err(bad()); }
+    let mut s = match v {
+        Value::Str(s) => s.clone(),
+        Value::Num(x) if x.is_nan() => ".".into(),
+        Value::Num(x) => match kind {
+            "f" | "fc" => format!("{x:.digits$}"),
+            "e" => { let t = format!("{x:.digits$e}"); let (m, e) = t.split_once('e').unwrap_or((&t, "0")); let e: i32 = e.parse().unwrap_or(0); format!("{m}e{}{:02}", if e < 0 { '-' } else { '+' }, e.abs()) }
+            "g" | "gc" => if width == 0 { fmt_g(*x) } else if width >= 16 { format!("{x}") } else { fw(*x, width).trim().to_string() },
+            _ => return Err(bad()),
+        },
+    };
+    if kind.ends_with('c') && matches!(v, Value::Num(_)) { s = with_commas(&s); }
+    if w.starts_with('0') && s.len() < width { let (sign, body) = s.strip_prefix('-').map_or(("", s.as_str()), |b| ("-", b)); return Ok(format!("{sign}{body:0>n$}", n = width - sign.len())); }
+    Ok(if left { format!("{s:<width$}") } else { format!("{s:>width$}") })
+}
+fn with_commas(s: &str) -> String {
+    let start = usize::from(s.starts_with('-'));
+    let end = s.find(['.', 'e']).unwrap_or(s.len());
+    let mut out = s[..start].to_string();
+    for (i, c) in s[start..end].chars().enumerate() { if i > 0 && (end - start - i) % 3 == 0 { out.push(','); } out.push(c); }
+    out + &s[end..]
 }
 
 /// Fixed-width number for result tables (like %9.0g, max `w` chars).
@@ -268,6 +302,7 @@ pub fn example_cars() -> Dataset {
         path: "example cars".into(),
         changed: false,
         stale: false,
+        by: None,
         vars: vec![
             v("make", "Make and model", Col::Str(make)),
             v("price", "Price", Col::Num(price)),
@@ -341,13 +376,14 @@ pub fn f_upper(f: f64, d1: f64, d2: f64) -> f64 {
     if f <= 0.0 { return 1.0; }
     ibeta(d2 / 2.0, d1 / 2.0, d2 / (d2 + d1 * f))
 }
-fn ligamma_p(a: f64, x: f64) -> f64 {
-    if x <= 0.0 { return 0.0; }
+/// Upper tail of gamma(a); worked out directly when it is small, so tiny p-values keep their digits.
+fn gamma_upper(a: f64, x: f64) -> f64 {
+    if x <= 0.0 { return 1.0; }
     if x < a + 1.0 {
         let (mut ap, mut sum) = (a, 1.0 / a);
         let mut del = sum;
         for _ in 0..500 { ap += 1.0; del *= x / ap; sum += del; if del.abs() < sum.abs() * 1e-15 { break; } }
-        sum * (-x + a * x.ln() - ln_gamma(a)).exp()
+        1.0 - sum * (-x + a * x.ln() - ln_gamma(a)).exp()
     } else {
         let mut b = x + 1.0 - a; let mut c = 1e300; let mut d = 1.0 / b; let mut h = d;
         for i in 1..500 {
@@ -357,14 +393,33 @@ fn ligamma_p(a: f64, x: f64) -> f64 {
             d = 1.0 / d; let del = d * c; h *= del;
             if (del - 1.0).abs() < 1e-15 { break; }
         }
-        1.0 - (-x + a * x.ln() - ln_gamma(a)).exp() * h
+        (-x + a * x.ln() - ln_gamma(a)).exp() * h
     }
 }
 /// Upper tail of chi-square(df).
 pub fn chi2_upper(x: f64, df: f64) -> f64 {
-    1.0 - ligamma_p(df / 2.0, x / 2.0)
+    gamma_upper(df / 2.0, x / 2.0)
 }
 /// Inverse t (two-sided 95% etc.) by bisection: returns t with P(|T|>t)=p.
+/// The z value with probability `p` below it (Acklam's approximation, then one Halley step).
+pub fn inv_normal(p: f64) -> f64 {
+    if !(p > 0.0 && p < 1.0) { return f64::NAN; }
+    if p > 0.5 { return -inv_normal(1.0 - p); }
+    let poly = |c: &[f64], x: f64| c.iter().fold(0.0, |s, c| s * x + c);
+    let x = if p < 0.02425 {
+        let q = (-2.0 * p.ln()).sqrt();
+        poly(&[-7.784894002430293e-03, -3.223964580411365e-01, -2.400758277161838, -2.549732539343734, 4.374664141464968, 2.938163982698783], q)
+            / poly(&[7.784695709041462e-03, 3.224671290700398e-01, 2.445134137142996, 3.754408661907416, 1.0], q)
+    } else {
+        let q = p - 0.5;
+        let r = q * q;
+        q * poly(&[-3.969683028665376e+01, 2.209460984245205e+02, -2.759285104469687e+02, 1.383577518672690e+02, -3.066479806614716e+01, 2.506628277459239], r)
+            / poly(&[-5.447609879822406e+01, 1.615858368580409e+02, -1.556989798598866e+02, 6.680131188771972e+01, -1.328068155288572e+01, 1.0], r)
+    };
+    let below = { let half = chi2_upper(x * x, 1.0) / 2.0; if x > 0.0 { 1.0 - half } else { half } };
+    let u = (below - p) * (2.0 * std::f64::consts::PI).sqrt() * (x * x / 2.0).exp();
+    x - u / (1.0 + x * u / 2.0)
+}
 pub fn inv_t2(p: f64, df: f64) -> f64 {
     let (mut lo, mut hi) = (0.0, 1000.0);
     for _ in 0..200 {

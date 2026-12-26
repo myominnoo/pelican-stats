@@ -19,7 +19,12 @@ impl Out {
     pub fn error(line: &str, message: &str) -> Self { Out { lines: vec![(Kind::Cmd, format!(". {line}")), (Kind::Err, message.into())], ..Default::default() } }
 }
 
-pub struct Parsed { pub cmd: String, pub args: Vec<String>, pub rest: String, pub ifexp: Option<String>, pub inr: Option<(usize, usize)>, pub opts: String }
+pub struct Parsed {
+    pub cmd: String, pub args: Vec<String>, pub rest: String, pub ifexp: Option<String>,
+    /// First and last observation; i64::MAX = last, below 0 = counted from the end, 0 = unreadable.
+    pub inr: Option<(i64, i64)>, pub opts: String,
+    /// `[fweight=x]`: its kind and expression.
+    pub weight: Option<(String, String)> }
 
 /// Split "cmd args [if exp] [in a/b] [, options]".
 pub fn parse_line(line: &str) -> Parsed {
@@ -32,23 +37,43 @@ pub fn parse_line(line: &str) -> Parsed {
     let (main, opts) = match cut { Some(i) => (&line[..i], line[i + 1..].trim().to_string()), None => (line, String::new()) };
     let (cmd, rest) = main.split_once(char::is_whitespace).unwrap_or((main, ""));
     let mut rest = rest.trim().to_string();
-    let mut inr = None;
-    if let Some(p) = find_word(&rest, "in") {
-        let spec = rest[p + 2..].trim().to_string();
-        rest = rest[..p].trim().to_string();
+    let weight = take_weight(&mut rest);
+    // `if` and `in` may come in either order
+    let (at_if, at_in) = (find_word(&rest, "if"), find_word(&rest, "in"));
+    let part = |from: Option<usize>, other: Option<usize>| from.map(|p| rest[p + 2..other.filter(|o| *o > p).unwrap_or(rest.len())].trim().to_string());
+    let ifexp = part(at_if, at_in);
+    let inr = part(at_in, at_if).map(|spec| {
         let (a, b) = spec.split_once('/').unwrap_or((&spec, &spec));
-        let a: usize = a.trim().parse().unwrap_or(1);
-        let b: usize = if b.trim() == "l" || b.trim() == "L" { usize::MAX } else { b.trim().parse().unwrap_or(a) };
-        inr = Some((a.max(1), b));
-    }
-    let mut ifexp = None;
-    if let Some(p) = find_word(&rest, "if") {
-        ifexp = Some(rest[p + 2..].trim().to_string());
-        rest = rest[..p].trim().to_string();
-    }
+        let n = |s: &str| match s.trim() { "f" | "F" => 1, "l" | "L" => i64::MAX, s => s.parse().unwrap_or(0) };
+        (n(a), n(b))
+    });
+    if let Some(p) = at_if.into_iter().chain(at_in).min() { rest.truncate(p); rest = rest.trim_end().to_string(); }
     let args = rest.split_whitespace().map(String::from).collect();
-    Parsed { cmd: cmd.to_lowercase(), args, rest, ifexp, inr, opts }
+    Parsed { cmd: cmd.to_lowercase(), args, rest, ifexp, inr, opts, weight }
 }
+
+/// Take `[fweight=x]` out of the line. `x[_n-1]` is not a weight.
+fn take_weight(rest: &mut String) -> Option<(String, String)> {
+    let mut quoted = false;
+    let open = rest.char_indices().find(|&(i, c)| { if c == '"' { quoted = !quoted; } c == '[' && !quoted && (i == 0 || rest[..i].ends_with([' ', ')'])) })?.0;
+    let close = open + rest[open..].find(']')?;
+    let (kind, value) = rest[open + 1..close].split_once('=')?;
+    let found = (kind.trim().to_lowercase(), value.trim().to_string());
+    rest.replace_range(open..=close, " ");
+    *rest = rest.trim().to_string();
+    Some(found)
+}
+
+/// Commands this file answers itself, with their shortest abbreviations.
+const BUILT_IN: [(&str, usize); 26] = [("help", 1), ("sysuse", 6), ("example", 7), ("use", 3), ("import", 6), ("insheet", 7), ("save", 4), ("export", 6), ("outsheet", 8),
+    ("frame", 5), ("frames", 6), ("clear", 5), ("describe", 1), ("list", 1), ("count", 3), ("tab1", 4), ("generate", 1), ("replace", 7), ("egen", 4), ("drop", 4),
+    ("keep", 4), ("rename", 3), ("sort", 4), ("gsort", 5), ("browse", 2), ("edit", 2)];
+pub fn is_builtin(word: &str) -> bool {
+    word == "set" || BUILT_IN.iter().any(|(full, min)| word.len() >= *min && full.starts_with(word)) || crate::rcmd::find(word).is_some()
+}
+/// R commands that also have built-in maths for a computer without the private R, with the options it knows.
+const WITHOUT_R: [(&str, &[&str]); 8] = [("summarize", &["detail"]), ("tabulate", &["chi2", "lrchi2"]), ("correlate", &[]), ("pwcorr", &[]), ("regress", &["noconstant"]),
+    ("logit", &["noconstant"]), ("logistic", &["noconstant"]), ("ttest", &["by", "unequal", "welch"])];
 
 fn find_word(s: &str, w: &str) -> Option<usize> {
     let b = s.as_bytes();
@@ -90,18 +115,10 @@ pub struct Interp {
     r_tried: bool,
     /// R holds the active dataset, with its Stata/SPSS labels; `ds.stale` says it was edited since.
     r_in_sync: bool,
-}
-
-/// summarize rows from R (runtime/pelican/summarize.R), laid out like the built-in table.
-fn r_summarize(r: &mut crate::rbridge::Session, vars: &[String]) -> Result<Vec<String>, String> {
-    let mut out = vec![];
-    for n in vars {
-        let s = r.summarize(n)?;
-        let g = |k: &str| s.get(k).copied().unwrap_or(f64::NAN);
-        out.push(if g("N") == 0.0 { format!("{:>12} │ {:>10}", short(n, 12), 0) }
-            else { format!("{:>12} │ {:>10} {} {} {} {}", short(n, 12), g("N") as usize, fw(g("mean"), 10), fw(g("sd"), 10), fw(g("min"), 10), fw(g("max"), 10)) });
-    }
-    Ok(out)
+    /// Macros, programs and stored results (phase G).
+    pub ado: crate::ado::Ado,
+    /// The rows of the group that runs now, under `by group:`.
+    pub by_mask: Option<std::sync::Arc<Vec<bool>>>,
 }
 
 /// Example studies shipped with the app (bench/data/make_*.R): name, labelled .dta, title.
@@ -116,22 +133,14 @@ const RULE: &str = "─";
 fn rule(n: usize) -> String { RULE.repeat(n) }
 
 impl Interp {
-    pub fn new() -> Self { Interp { ds: Dataset::default(), frames: Default::default(), r: None, r_tried: false, r_in_sync: false } }
+    pub fn new() -> Self { Interp { ds: Dataset::default(), frames: Default::default(), r: None, r_tried: false, r_in_sync: false, ado: Default::default(), by_mask: None } }
 
-    /// The R route (C5): every command that R answers is listed here, with what it needs.
-    /// Returns the output lines, or None to fall back to the built-in maths (no R, or R failed,
-    /// or the command's options aren't done in R yet).
-    fn via_r(&mut self, cmd: &str, vars: &[String], supported: bool) -> Option<Vec<String>> {
-        if !supported { return None; }
-        let r = self.r_with_data()?;
-        match cmd {
-            "summarize" => r_summarize(r, vars).ok(),
-            _ => None,
-        }
-    }
+    /// As on a computer without the private R: only the built-in maths. For the quick tests.
+    #[cfg(test)]
+    pub fn without_r() -> Self { Interp { r_tried: true, ..Interp::new() } }
 
     /// What the window draws while a command runs: the same data (shared, not copied), no R.
-    pub fn view(&self) -> Self { Interp { ds: self.ds.clone(), frames: self.frames.clone(), r: None, r_tried: false, r_in_sync: false } }
+    pub fn view(&self) -> Self { Interp { ds: self.ds.clone(), frames: self.frames.clone(), r: None, r_tried: false, r_in_sync: false, ado: self.ado.clone(), by_mask: None } }
     pub fn r_pid(&self) -> Option<u32> { self.r.as_ref().map(|r| r.pid()) }
     pub fn warm_up(&mut self) { self.r_session(); }
     /// R is gone or new: start it again when a command needs it, and send the data again.
@@ -144,23 +153,16 @@ impl Interp {
         let r = if has_data { self.r_with_data()? } else { self.r_session()? };
         let out = match r.user_code(code) { Ok(o) => o, Err(e) => return Some(Err(e)) };
         let mut lines: Vec<(Kind, String)> = out.lines().map(|l| (Kind::Text, l.to_string())).collect();
-        if r.data_changed() {
-            match r.pull() {
-                Ok(mut ds) => {
-                    (ds.label, ds.path, ds.changed) = (self.ds.label.clone(), self.ds.path.clone(), true);
-                    self.ds = ds;
-                    self.frames.name_active("r_data");
-                    self.r_in_sync = true;
-                    lines.push((Kind::Text, "(the active dataset changed)".into()));
-                }
-                Err(e) => lines.push((Kind::Err, e)),
-            }
-        } else if lines.is_empty() { lines.push((Kind::Text, "(R finished without text output)".into())); }
+        match self.take_r_data() {
+            Ok(true) => lines.push((Kind::Text, "(the active dataset changed)".into())),
+            Ok(false) => if lines.is_empty() { lines.push((Kind::Text, "(R finished without text output)".into())); },
+            Err(e) => lines.push((Kind::Err, e)),
+        }
         Some(Ok(lines))
     }
 
     /// The private R, started when it is not running, or None (not installed, or failed to start).
-    fn r_session(&mut self) -> Option<&mut crate::rbridge::Session> {
+    pub fn r_session(&mut self) -> Option<&mut crate::rbridge::Session> {
         if self.r.as_mut().is_some_and(|r| r.ended()) { self.lost_r(); }
         if !self.r_tried {
             self.r_tried = true;
@@ -173,8 +175,15 @@ impl Interp {
         self.r.as_mut()
     }
 
+    /// R only when it already runs.
+    pub fn r_running(&mut self) -> Option<&mut crate::rbridge::Session> { self.r.as_mut().filter(|r| r.pid() > 0) }
+    /// The window and R hold the same dataset now.
+    pub fn set_in_sync(&mut self) { self.r_in_sync = true; self.ds.stale = false; }
+    /// R holds another dataset: send this one before the next R command.
+    pub fn lose_sync(&mut self) { self.r_in_sync = false; }
+
     /// The private R with the current data in it, or None (not installed, or failed to start).
-    fn r_with_data(&mut self) -> Option<&mut crate::rbridge::Session> {
+    pub fn r_with_data(&mut self) -> Option<&mut crate::rbridge::Session> {
         let fresh = self.r_in_sync && !self.ds.stale;
         self.r_session()?;
         if !fresh {
@@ -207,18 +216,21 @@ impl Interp {
         Some(res)
     }
 
-    fn sample(&self, p: &Parsed) -> Result<Vec<bool>, String> {
+    pub fn sample(&self, p: &Parsed) -> Result<Vec<bool>, String> {
         let n = self.ds.nobs();
-        let mut m = vec![true; n];
+        let mut m = match &self.by_mask { Some(g) if g.len() == n => g.to_vec(), _ => vec![true; n] };
         if let Some((a, b)) = p.inr {
-            if a > n { return Err("Obs. nos. out of range".into()); }
-            for (i, x) in m.iter_mut().enumerate() { *x = i + 1 >= a && i < b; }
+            if self.ds.by.is_some() { return Err("in may not be combined with by".into()); }
+            let last = n as i64;
+            let at = |x: i64| if x == i64::MAX { last } else if x < 0 { last + x + 1 } else { x };
+            let (a, b) = (at(a), at(b));
+            if a < 1 || b < a || b > last { return Err("Obs. nos. out of range".into()); }
+            for (i, x) in m.iter_mut().enumerate() { *x = *x && i as i64 + 1 >= a && (i as i64) < b; }
         }
         if let Some(e) = &p.ifexp {
-            let e = expr::parse(e, &self.ds)?;
-            for (i, x) in m.iter_mut().enumerate() {
-                if *x { let v = expr::eval(&e, &self.ds, i)?.num(); *x = v != 0.0 && !v.is_nan(); }
-            }
+            let e = expr::prepare(expr::parse(&self.resolve(e), &self.ds)?, &self.ds, None)?;
+            // a missing value counts as true, as in Stata
+            for (i, x) in m.iter_mut().enumerate() { if *x { *x = expr::eval(&e, &self.ds, i)?.num() != 0.0; } }
         }
         Ok(m)
     }
@@ -227,16 +239,23 @@ impl Interp {
         if self.ds.vars.is_empty() { Err("no variables defined".into()) } else { Ok(()) }
     }
 
-    pub fn run(&mut self, line: &str) -> Out {
-        let mut o = Out { lines: vec![(Kind::Cmd, format!(". {line}"))], ..Default::default() };
-        if let Err(e) = self.exec(line, &mut o) {
-            o.lines.push((Kind::Err, e));
-        }
-        o
-    }
-
-    fn exec(&mut self, line: &str, o: &mut Out) -> Result<(), String> {
+    /// One command, macros already replaced (`Interp::run` in ado.rs takes what the user types).
+    pub fn exec(&mut self, line: &str, o: &mut Out) -> Result<(), String> {
         let p = parse_line(line);
+        let ours = p.cmd.starts_with("lab") && p.args.first().is_some_and(|a| a.starts_with("var") || a.starts_with("data"));
+        if let Some(name) = crate::rcmd::find(&p.cmd).filter(|_| !ours) {
+            if let Some(lines) = self.run_in_r(name, &p)? {
+                o.lines.extend(lines.into_iter().map(|l| (Kind::Text, l)));
+                return Ok(());
+            }
+            let Some((_, options)) = WITHOUT_R.iter().find(|w| w.0 == name) else { return Err(format!("{name} needs R (Settings → Runtime)")); };
+            if let Some((other, _)) = crate::rcmd::options(&p.opts)?.into_iter().find(|(n, _)| !options.iter().any(|o| o.starts_with(n.as_str()))) { return Err(format!("{name}: option {other} needs R (Settings → Runtime)")); }
+        }
+        if let Some((kind, _)) = &p.weight { return Err(format!("{} does not take {kind}s here", p.cmd)); }
+        if p.cmd == "tab1" {
+            for i in self.ds.varlist(&p.args)? { let name = self.ds.vars[i].name.clone(); self.exec(&format!("tabulate {name}{}", line.trim()[4..].find([',', '[']).map_or(String::new(), |k| line.trim()[4 + k..].to_string())), o)?; }
+            return Ok(());
+        }
         let mut t = |s: String| o.lines.push((Kind::Text, s));
         let c = p.cmd.as_str();
         let is = |full: &str, min: usize| c.len() >= min && full.starts_with(c);
@@ -363,10 +382,6 @@ impl Interp {
                 t(format!("{:>12} │ {:>10} {:>10} {:>10} {:>10} {:>10}", "Variable", "Obs", "Mean", "Std. dev.", "Min", "Max"));
                 t(format!("{}┼{}", rule(13), rule(56)));
             }
-            // R first (one route for every R-backed command, C5); the built-in maths when R can't answer.
-            let names: Vec<String> = vl.iter().map(|&i| self.ds.vars[i].name.clone()).collect();
-            let whole = p.inr.is_none() && m.iter().all(|k| *k);
-            if let Some(lines) = self.via_r("summarize", &names, whole && !detail) { for l in lines { t(l); } return Ok(()); }
             for i in vl {
                 let v = &self.ds.vars[i];
                 let mut xs: Vec<f64> = match v.nums() { Some(x) => x.iter().zip(&m).filter(|(x, k)| **k && !x.is_nan()).map(|(x, _)| *x).collect(), None => vec![] };
@@ -431,11 +446,11 @@ impl Interp {
         } else if is("count", 3) {
             let m = self.sample(&p)?;
             t(format!("  {}", m.iter().filter(|x| **x).count()));
-        } else if is("tabulate", 2) || c == "tab1" {
+        } else if is("tabulate", 2) {
             self.need_data()?;
             let vl = self.ds.varlist(&p.args)?;
             let m = self.sample(&p)?;
-            if vl.len() == 1 || c == "tab1" {
+            if vl.len() == 1 {
                 for i in vl { self.tab1(i, &m, &mut t); }
             } else if vl.len() == 2 {
                 { let lr = p.opts.split(|c: char| !c.is_alphanumeric()).any(|w| w == "lrchi2"); self.tab2(vl[0], vl[1], &m, opt(&p.opts, "chi2", 3).is_some(), lr, &mut t); }
@@ -481,10 +496,10 @@ impl Interp {
             let n = self.ds.nobs();
             let m = self.sample(&p)?;
             let vals: Vec<Value> = if c == "egen" {
-                self.egen(rhs.trim(), &m)?
+                self.egen(rhs.trim(), &p.opts, &m)?
             } else {
-                let e = expr::parse(rhs.trim(), &self.ds)?;
-                (0..n).map(|r| expr::eval(&e, &self.ds, r)).collect::<Result<_, _>>()?
+                let e = expr::prepare(expr::parse(&self.resolve(rhs.trim()), &self.ds)?, &self.ds, Some(&m))?;
+                (0..n).map(|r| if m[r] { expr::eval(&e, &self.ds, r) } else { Ok(Value::Num(f64::NAN)) }).collect::<Result<_, _>>()?
             };
             if c == "replace" {
                 let i = self.ds.vars.iter().position(|v| v.name == name).ok_or(format!("variable {name} not found"))?;
@@ -562,9 +577,6 @@ impl Interp {
             });
             self.ds.reorder(&idx);
             self.ds.touch();
-        } else if is("display", 2) {
-            let e = expr::parse(&p.rest, &self.ds)?;
-            match expr::eval(&e, &self.ds, 0)? { Value::Num(x) => t(fmt_g(x)), Value::Str(s) => t(s) }
         } else if c == "set" && p.args.first().map(|s| s.as_str()) == Some("seed") {
             set_seed(p.args.get(1).and_then(|s| s.parse().ok()).ok_or("seed must be a number")?);
         } else if c == "set" && p.args.first().map(|s| s.as_str()) == Some("obs") {
@@ -914,34 +926,70 @@ impl Interp {
         t(format!(" Pr(T < t) = {:.4}         Pr(|T| > |t|) = {:.4}          Pr(T > t) = {:.4}", lower, p2, 1.0 - lower));
     }
 
-    fn egen(&self, rhs: &str, m: &[bool]) -> Result<Vec<Value>, String> {
+    fn egen(&self, rhs: &str, opts: &str, m: &[bool]) -> Result<Vec<Value>, String> {
         let (f, rest) = rhs.split_once('(').ok_or("egen: function() expected")?;
-        let (arg, tail) = rest.split_once(')').ok_or("missing )")?;
-        let by = opt(tail.trim_start_matches(',').trim(), "by", 2).map(|s| s.trim().to_string());
-        let e = expr::parse(arg, &self.ds)?;
+        let arg = rest.trim_end().strip_suffix(')').ok_or("missing )")?;
         let n = self.ds.nobs();
-        let x: Vec<f64> = (0..n).map(|r| expr::eval(&e, &self.ds, r).map(|v| v.num())).collect::<Result<_, _>>()?;
-        let g: Vec<String> = match &by { Some(b) => { let i = self.ds.find(b).ok_or(format!("variable {b} not found"))?; (0..n).map(|r| self.ds.vars[i].cell(r)).collect() } None => vec![String::new(); n] };
+        let vars = |text: &str| self.ds.varlist(&text.replace(',', " ").split_whitespace().map(String::from).collect::<Vec<_>>());
+        let mut by: Vec<usize> = vec![];
+        let mut p = 50.0;
+        for (name, a) in crate::rcmd::options(opts)? {
+            let a = a.ok_or_else(|| format!("option {name} needs a value"))?;
+            match name.as_str() { "by" => by = vars(&a)?, "p" => p = a.parse().map_err(|_| "p() needs a number")?, _ => return Err(format!("option {name} not allowed")) }
+        }
+        let key = |r: usize, ix: &[usize]| ix.iter().map(|&i| self.ds.vars[i].cell(r)).collect::<Vec<_>>().join("\u{1f}");
         let mut out = vec![Value::Num(f64::NAN); n];
-        let mut groups: Vec<String> = g.clone();
-        groups.sort();
-        groups.dedup();
-        for gr in groups {
-            let mut xs: Vec<f64> = (0..n).filter(|&r| m[r] && g[r] == gr && !x[r].is_nan()).map(|r| x[r]).collect();
+        let f = f.trim();
+        // across variables, one row at a time
+        if let Some(row) = f.strip_prefix("row") {
+            let ix = vars(arg)?;
+            for r in (0..n).filter(|&r| m[r]) {
+                let x: Vec<f64> = ix.iter().map(|&i| self.ds.vars[i].value(r).num()).filter(|x| !x.is_nan()).collect();
+                let k = x.len() as f64;
+                out[r] = Value::Num(match row {
+                    "mean" => x.iter().sum::<f64>() / k, "total" => x.iter().sum(), "miss" => ix.len() as f64 - k, "nonmiss" => k,
+                    "min" => x.iter().copied().fold(f64::NAN, f64::min), "max" => x.iter().copied().fold(f64::NAN, f64::max),
+                    _ => return Err(format!("unknown egen function {f}()")),
+                });
+            }
+            return Ok(out);
+        }
+        if f == "group" || f == "tag" {
+            let ix = vars(arg)?;
+            let known = |r: &usize| m[*r] && ix.iter().all(|&i| match self.ds.vars[i].value(*r) { Value::Num(x) => !x.is_nan(), Value::Str(s) => !s.is_empty() });
+            let mut order: Vec<usize> = (0..n).filter(known).collect();
+            order.sort_by(|&a, &b| ix.iter().map(|&i| match (self.ds.vars[i].value(a), self.ds.vars[i].value(b)) { (Value::Num(x), Value::Num(y)) => x.total_cmp(&y), (Value::Str(x), Value::Str(y)) => x.cmp(&y), _ => std::cmp::Ordering::Equal }).find(|o| o.is_ne()).unwrap_or(std::cmp::Ordering::Equal));
+            if f == "tag" { for r in 0..n { if m[r] { out[r] = Value::Num(0.0); } } }
+            let (mut last, mut k) = (None, 0.0);
+            for r in order { let now = Some(key(r, &ix)); let new = now != last; if new { k += 1.0; last = now; } out[r] = Value::Num(if f == "tag" { f64::from(new) } else { k }); if f == "tag" && !new { out[r] = Value::Num(0.0); } }
+            return Ok(out);
+        }
+        let e = expr::prepare(expr::parse(&self.resolve(arg), &self.ds)?, &self.ds, Some(m))?;
+        let mut groups: std::collections::HashMap<(usize, String), Vec<usize>> = Default::default();
+        for r in (0..n).filter(|&r| m[r]) { groups.entry((self.ds.by.as_ref().map_or(0, |g| g[r].0), key(r, &by))).or_default().push(r); }
+        for rows in groups.values() {
+            let mut xs = rows.iter().map(|&r| expr::eval(&e, &self.ds, r)).collect::<Result<Vec<_>, _>>()?;
+            if f == "count" { let k = xs.iter().filter(|v| !matches!(v, Value::Num(x) if x.is_nan())).count() as f64; for &r in rows { out[r] = Value::Num(k); } continue; }
+            if xs.iter().any(|v| matches!(v, Value::Str(_))) { return Err("type mismatch".into()); }
+            if f == "rank" {
+                for (k, &r) in rows.iter().enumerate() { let x = xs[k].num(); if x.is_nan() { continue; } let (below, same) = xs.iter().fold((0.0, 0.0), |(b, s), v| (b + f64::from(v.num() < x), s + f64::from(v.num() == x))); out[r] = Value::Num(below + (same + 1.0) / 2.0); }
+                continue;
+            }
+            let mut xs: Vec<f64> = xs.drain(..).map(|v| v.num()).filter(|x| !x.is_nan()).collect();
             let k = xs.len() as f64;
             let mean = xs.iter().sum::<f64>() / k;
-            xs.sort_by(|a, b| a.partial_cmp(b).unwrap());
-            let v = match f.trim() {
+            xs.sort_by(f64::total_cmp);
+            let q = |p: f64| if xs.is_empty() { f64::NAN } else { percentile(&xs, p) };
+            let v = match f {
                 "mean" => mean,
                 "total" | "sum" => xs.iter().sum(),
-                "count" => k,
                 "sd" => (xs.iter().map(|v| (v - mean).powi(2)).sum::<f64>() / (k - 1.0)).sqrt(),
                 "min" => *xs.first().unwrap_or(&f64::NAN),
                 "max" => *xs.last().unwrap_or(&f64::NAN),
-                "median" => percentile(&xs, 50.0),
+                "median" => q(50.0), "iqr" => q(75.0) - q(25.0), "pctile" => q(p),
                 o => return Err(format!("unknown egen function {o}()")),
             };
-            for r in 0..n { if m[r] && g[r] == gr { out[r] = Value::Num(v); } }
+            for &r in rows { out[r] = Value::Num(if v.is_finite() { v } else { f64::NAN }); }
         }
         Ok(out)
     }
@@ -970,31 +1018,34 @@ pub fn ols_line(pts: &[[f64; 2]]) -> Option<(f64, f64)> {
     Some((my - b * mx, b))
 }
 
-pub const HELP: &str = "Commands (abbreviations work, e.g. su, tab, reg):
-  sysuse [lowbwt|infert|auto|iris]  load an example (auto = mtcars, iris); stays with the others
-  sysuse dir                list the example datasets
+pub const HELP: &str = "Commands (abbreviations work, e.g. su, tab, reg). Most take if, in and by group: in front.
+Data
+  sysuse [lowbwt|infert|auto|iris]  load an example · sysuse dir lists them
+  use \"file\"                open .dta .csv .xlsx .sav .rds and more (no file name: choose one)
+  save \"file\" [, replace]   the file type follows the ending
   frame list · frame change name · frame copy from to · frame rename old new · frame drop name
-  use \"file\"                open .dta .csv .xlsx .sav .rds and more (use with no file opens a picker)
-  save \"file\" [, replace]   save; the file type follows the ending: .dta .csv .xlsx .sav .rds
-  describe [varlist]        list variables, types and labels
-  summarize [varlist] [if] [in] [, detail]
-  list [varlist] [if] [in]  show observations
-  count [if]                count observations
-  tabulate var1 [var2] [, chi2 lrchi2] one- and two-way frequency tables
-  correlate varlist         correlation matrix
-  regress y x1 x2 ... [, noconstant]   linear regression (OLS)
-  logit y x1 x2 ... [, noconstant]  ·  logistic y x1 x2 ... (odds ratios)
-  ttest var == #  |  ttest var, by(group) [unequal welch]
-  generate newvar = exp     create a variable  (replace var = exp to change it)
-  egen newvar = mean(x) [, by(g)]   also total, count, sd, min, max, median
-  drop/keep varlist | drop/keep if exp
-  rename old new  ·  label variable var \"text\"  ·  sort var  ·  gsort -var
-  display exp               calculator, e.g. display 2^10/3
-  histogram var [, bin(#)]  ·  scatter y x [, fit]
-  browse                    open the Data Editor
-  set seed #  ·  clear  ·  help
-Expressions: + - * / ^  == != < > <= >=  & | !  and ln() exp() sqrt() abs()
-  round() floor() ceil() int() min() max() cond() missing() runiform() rnormal()";
+  describe · list · count · codebook · misstable summarize · browse
+  generate new = exp · replace var = exp · egen new = mean(x) [, by(g)] · recode · xtile
+  drop/keep varlist · drop/keep if exp · rename old new · order · sort · gsort -var
+  label variable x \"text\" · label define name 0 \"No\" 1 \"Yes\" · label values x name
+  encode · decode · destring · tostring · duplicates report|tag|drop
+  merge 1:1|m:1|1:m key using \"file\" · append using \"file\"
+  reshape long|wide · collapse (mean) x, by(g) · contract · expand
+Tables and tests
+  summarize [varlist] [, detail] · tabstat x, by(g) statistics(n mean sd p50) · ci means x
+  tabulate a [b] [, chi2 exact row column] · correlate · pwcorr, sig · spearman · cc · cs
+  ttest x == # · ttest x, by(g) [unequal] · prtest · sdtest · oneway y g · ranksum · signrank · kwallis · swilk
+Models (i.x = categories, a##b = with interaction, c.x = number)
+  regress y x1 i.x2 [, robust vce(cluster id)] · logit · logistic · probit · poisson [, irr exposure(t)]
+  after a model: predict new · test · lincom · margins g · margins, dydx(*) · estat ic|vif|gof|roc
+  stset time, failure(died) · sts list|test g · stcox x1 i.x2
+Programming
+  local a 1 · global b 2 · scalar s = r(mean) · display exp · do \"file.do\"
+  foreach v of varlist a b { ... } · forvalues i = 1/10 { ... } · while · if / else
+  program define name ... end · syntax · args · return · capture · quietly · preserve · restore
+  r <code>                  your own R code; pelican_data is the active dataset
+Expressions: + - * / ^  == != < > <= >=  & | !  x[_n-1]  _n _N  ln() exp() sqrt() round() cond() sum()
+  inrange() inlist() missing() min() max() substr() subinstr() normal() invnormal() runiform() rnormal()";
 
 fn g8(x: f64) -> String { if (x - x.round()).abs() < 1e-9 { format!("{}", x.round()) } else { let s = format!("{:.4}", x); s.trim_end_matches('0').to_string() } }
 
@@ -1051,7 +1102,7 @@ mod tests {
     #[test]
     fn binary_logit_and_logistic_produce_estimation_tables() {
         // the synthetic car data, so the test needs no R
-        let mut interp = Interp::new();
+        let mut interp = Interp::without_r();
         interp.ds = example_cars();
         let logit = interp.run("logit foreign weight");
         assert!(logit.lines.iter().any(|(_, s)| s.contains("Logistic regression")));
@@ -1060,6 +1111,25 @@ mod tests {
         let logistic = interp.run("logistic foreign weight");
         assert!(logistic.lines.iter().any(|(_, s)| s.contains("Odds ratio")));
         assert!(!logistic.lines.iter().any(|(k, _)| *k == Kind::Err));
+        // what the built-in maths cannot do is refused, never ignored
+        assert!(interp.run("regress price weight, robust").lines.iter().any(|(_, s)| s.contains("option robust needs R")));
+        assert!(interp.run("summarize price [fweight=rep]").lines.iter().any(|(k, _)| *k == Kind::Err));
+    }
+
+    #[test]
+    fn built_in_data_commands() {
+        let mut it = Interp::without_r();
+        run(&mut it, "set obs 4\nset seed 7\ngenerate x = 5 - _n\nrename x y\nsort y\ngenerate byte z = y > 2\nlabel variable y \"Why\"\nlabel data \"mine\"");
+        assert_eq!((it.ds.vars[1].nums().unwrap().as_slice(), it.ds.vars[1].label.as_str(), it.ds.label.as_str()), (&[1., 2., 3., 4.][..], "Why", "mine"));
+        assert!(run(&mut it, "count if z == 1").contains('2'));
+        run(&mut it, "gsort -y\nreplace y = 9 if z\ndrop z\nkeep in 1/3");
+        assert_eq!(it.ds.vars[1].nums().unwrap().as_slice(), [9., 9., 2.]);
+        assert!(run(&mut it, "list y\ndescribe").contains("Why"));
+        assert!(it.run("generate w = 1 [fweight=y]").lines.iter().any(|l| l.0 == Kind::Err));
+        let f = std::env::temp_dir().join(format!("pelican-save-{}.csv", std::process::id()));
+        run(&mut it, &format!("save \"{}\", replace\nclear\nuse \"{0}\"", f.display()));
+        assert_eq!((it.ds.nobs(), it.ds.vars.len()), (3, 2));
+        let _ = std::fs::remove_file(&f);
     }
 
     /// Needs the private R (Settings → Runtime): plain summarize goes through R.

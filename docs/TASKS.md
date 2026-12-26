@@ -105,9 +105,10 @@ Rule (owner 2026-12-05): add R add-ons one at a time, only when a feature needs 
 ## Phase E — Tier-1 commands (approximately 50)
 | # | St | Type | Task | Files | Verify |
 |---|---|---|---|---|---|
-| E1 | [ ] | F | Make the coverage list: command, options, status (done, partial, missing), benchmark. Select the tier-1 commands from the owner's do-files and common use. | `bench/coverage.csv`, `tests/coverage.rs` | `cargo test coverage::valid` |
-| E2 | [ ] | F | Add a pass-rate report per tier from the benchmark results. | `tests/coverage.rs`, `bench/report.md` | `cargo test coverage::report` |
-| E3… | [ ] | F | One task per command: R function with Stata rules, a registry entry, a benchmark. Do one command per task. | `runtime/pelican/<cmd>.R`, `registry/procedures.json`, `bench/<cmd>/` | `cargo test bench::<cmd>` (needs R) |
+| E1 | [x] | F | Coverage list: command, tier, status, options, benchmark, what it was checked against. The test fails when a command of the app is missing from the list, or when a benchmark does not run it. | `bench/coverage.csv`, `src/coverage.rs` | `cargo test coverage::tests::valid` |
+| E2 | [x] | F | Pass-rate report per tier, from the newest benchmark results. | `src/coverage.rs`, `bench/report.md` | `cargo test coverage::tests::report` |
+| E3 | [x] | F | One frame for all R commands (options, if/in, frequency weights, factor variables, r() and e()), then the tier-1 commands on it. Commands that were not run in Stata say so: they are checked against R's own functions (`bench/make_reference.R`). | `runtime/pelican/*.R`, `src/rcmd.rs`, `registry/procedures.json`, `bench/<group>/` | `cargo test bench:: -- --ignored`, `cargo test rcmd::tests -- --ignored` (needs R) |
+| E4 | [ ] | F | Make the Stata values for the other benchmarks. Needs a computer with Stata: run each `commands.do` there and save the scalars. | `bench/<group>/expected.txt` | `cargo test bench:: -- --ignored` (needs R) |
 
 Rule for E3 onward: when a result cannot be the same by design (random numbers, optimizer path), write it down in the coverage list and set a seed rule.
 

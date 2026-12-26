@@ -52,6 +52,94 @@
       "output_type": "model",
       "example_prompts": ["Regress price on mpg and weight", "Fit a linear model for birth weight using age and smoking"],
       "version": "1.0.0"
+    },
+    {
+      "id": "logistic",
+      "title": "Logistic regression (odds ratios)",
+      "stata_command": "logistic {outcome} {predictors}, {options}",
+      "r_command": "pelican_logistic({outcome}{predictors}{options})",
+      "arguments": [
+        { "name": "outcome", "type": "variable", "required": true },
+        { "name": "predictors", "type": "variable_list", "required": true },
+        { "name": "robust", "type": "boolean", "required": false }
+      ],
+      "checks": [
+        { "type": "numeric", "argument": "outcome" },
+        { "type": "numeric", "argument": "predictors" },
+        { "type": "enough_observations" }
+      ],
+      "output_type": "model",
+      "example_prompts": ["Which factors raise the odds of low birth weight?", "Logistic regression of low on age and smoke"],
+      "version": "1.0.0"
+    },
+    {
+      "id": "ttest",
+      "title": "Compare the mean of two groups (t test)",
+      "stata_command": "ttest {outcome}, {options}",
+      "r_command": "pelican_ttest({outcome}{options})",
+      "arguments": [
+        { "name": "outcome", "type": "variable", "required": true },
+        { "name": "by", "type": "variable", "required": true, "option": true },
+        { "name": "unequal", "type": "boolean", "required": false }
+      ],
+      "checks": [
+        { "type": "numeric", "argument": "outcome" },
+        { "type": "categorical", "argument": "by" }
+      ],
+      "output_type": "table",
+      "example_prompts": ["Is birth weight different for smokers and non-smokers?", "t test of bwt by smoke"],
+      "version": "1.0.0"
+    },
+    {
+      "id": "oneway",
+      "title": "Compare the mean of three or more groups (one-way ANOVA)",
+      "stata_command": "oneway {outcome} {group}, {options}",
+      "r_command": "pelican_oneway({outcome}{group}{options})",
+      "arguments": [
+        { "name": "outcome", "type": "variable", "required": true },
+        { "name": "group", "type": "variable", "required": true },
+        { "name": "tabulate", "type": "boolean", "required": false },
+        { "name": "bonferroni", "type": "boolean", "required": false }
+      ],
+      "checks": [
+        { "type": "numeric", "argument": "outcome" },
+        { "type": "categorical", "argument": "group" }
+      ],
+      "output_type": "table",
+      "example_prompts": ["Does birth weight differ by race?", "ANOVA of bwt by race"],
+      "version": "1.0.0"
+    },
+    {
+      "id": "ranksum",
+      "title": "Compare two groups without assuming a normal distribution (rank-sum test)",
+      "stata_command": "ranksum {outcome}, {options}",
+      "r_command": "pelican_ranksum({outcome}{options})",
+      "arguments": [
+        { "name": "outcome", "type": "variable", "required": true },
+        { "name": "by", "type": "variable", "required": true, "option": true }
+      ],
+      "checks": [
+        { "type": "numeric", "argument": "outcome" },
+        { "type": "categorical", "argument": "by" }
+      ],
+      "output_type": "table",
+      "example_prompts": ["Wilcoxon rank-sum test of bwt by smoke"],
+      "version": "1.0.0"
+    },
+    {
+      "id": "correlate",
+      "title": "Correlation matrix",
+      "stata_command": "correlate {variables}, {options}",
+      "r_command": "pelican_correlate({variables}{options})",
+      "arguments": [
+        { "name": "variables", "type": "variable_list", "required": true }
+      ],
+      "checks": [
+        { "type": "numeric", "argument": "variables" }
+      ],
+      "output_type": "table",
+      "example_prompts": ["Correlation between age, weight and birth weight"],
+      "version": "1.0.0"
     }
   ]
 }

@@ -50,7 +50,7 @@ pub fn session_info(root: &Path, version: &str, lock: &crate::packages::Lock) ->
 }
 
 /// The server and the Pelican R functions it serves (one file per command, runtime/pelican/).
-const SERVER_R: &str = concat!(include_str!("../runtime/pelican/summarize.R"), "\n", include_str!("../runtime/pelican/io.R"), "\n", include_str!("../runtime/pelican/frames.R"), "\n", include_str!("../runtime/server.R"));
+const SERVER_R: &str = concat!(include_str!("../runtime/pelican/core.R"), "\n", include_str!("../runtime/pelican/io.R"), "\n", include_str!("../runtime/pelican/frames.R"), "\n", include_str!("../runtime/pelican/summarize.R"), "\n", include_str!("../runtime/pelican/tables.R"), "\n", include_str!("../runtime/pelican/models.R"), "\n", include_str!("../runtime/pelican/tests.R"), "\n", include_str!("../runtime/pelican/survival.R"), "\n", include_str!("../runtime/pelican/manage.R"), "\n", include_str!("../runtime/server.R"));
 const MARK: char = '\u{1e}';
 
 /// One R process kept open for the whole session (task C1). Commands go in over stdin and the
@@ -105,11 +105,6 @@ impl Session {
     pub fn load_csv(&mut self, path: &Path) -> Result<(usize, usize), String> {
         let p = path.display().to_string().replace('\\', "/").replace('"', "\\\"");
         parse_shape(&self.eval(&format!("pelican_load_csv(\"{p}\")"))?)
-    }
-    /// `summarize` of one variable in R (C4): N, mean, sd, min, max, sum, Var.
-    pub fn summarize(&mut self, var: &str) -> Result<std::collections::BTreeMap<String, f64>, String> {
-        let out = self.eval(&format!("pelican_summarize(\"{}\")", var.replace('"', "")))?;
-        Ok(out.lines().filter_map(|l| { let (k, v) = l.split_once('=')?; Some((k.to_string(), v.trim().parse().unwrap_or(f64::NAN))) }).collect())
     }
     /// Send the app's dataset to R (as CSV in a temporary file, with its types and labels).
     /// `keep`: R holds the same dataset from before the edits, so its value labels and dates stay.

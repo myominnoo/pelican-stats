@@ -1,0 +1,8 @@
+* R's own functions (bench/make_reference.R), not Stata
+st_fail = 165
+lr_chi2 = 10.326741954885632
+cox_age = 0.017012889198443217
+cox_sex_se = 0.1674620631423536
+cox_ll = -743.07965419799905
+efron_age = 0.017045331845411297
+efron_sex = -0.5132185171083844
