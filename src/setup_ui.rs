@@ -67,13 +67,15 @@ impl Setup {
         let Ok(pin) = self.pin.clone() else { return };
         let Ok(lock) = self.lock.clone() else { return };
         let r_there = self.r_found();
-        let (root, step, ctx) = (self.root.clone(), self.step.clone(), ctx.clone());
+        let root = self.root.clone();
+        self.work(ctx, move |set| install_all(&root, &pin, &lock, r_there, file, &set));
+    }
+    /// Do one setup job on a background thread; the panel shows its progress.
+    fn work(&self, ctx: &egui::Context, job: impl FnOnce(&dyn Fn(Step)) -> Result<(), String> + Send + 'static) {
+        let (step, ctx) = (self.step.clone(), ctx.clone());
         let set = move |s: Step| { *step.lock().unwrap() = s; ctx.request_repaint(); };
         set(Step::Working("Starting…".into(), 0.0));
-        std::thread::spawn(move || {
-            let result = install_all(&root, &pin, &lock, r_there, file, &set);
-            set(match result { Ok(()) => Step::Done, Err(e) => Step::Failed(e) });
-        });
+        std::thread::spawn(move || { let result = job(&set); set(match result { Ok(()) => Step::Done, Err(e) => Step::Failed(e) }); });
     }
 }
 
@@ -90,6 +92,23 @@ pub fn install_from_terminal(file: Option<PathBuf>) -> Result<(), String> {
     let (root, pin, lock) = (runtime::default_root(), runtime::RPin::shipped()?, packages::Lock::shipped()?);
     let there = matches!(runtime::detect(&root, &pin), runtime::RStatus::Found(_));
     install_all(&root, &pin, &lock, there, file, &|s| if let Step::Working(t, _) = s { println!("{t}") })
+}
+
+/// Quarto, the pinned program that makes reports and Word files. Large, so only when wanted.
+fn install_quarto(root: &std::path::Path, set: &impl Fn(Step)) -> Result<(), String> {
+    let pin = runtime::quarto_pin()?;
+    let d = pin.for_this_platform().ok_or_else(|| format!("no Quarto pinned for {}", runtime::platform_key()))?;
+    let dest = root.join("downloads").join(d.url.rsplit('/').next().unwrap_or("quarto"));
+    let file = download::fetch(d, &dest, &mut |done, total| set(Step::Working(format!("Downloading the report tool (Quarto {})… {:.0} MB", pin.r_version, done as f64 / 1e6), total.map_or(0.0, |t| done as f32 / t.max(1) as f32) * 0.9)))?;
+    set(Step::Working("Unpacking the report tool…".into(), 0.95));
+    runtime::install_quarto(&file, root, &pin.r_version)?;
+    let _ = std::fs::remove_file(&file);
+    Ok(())
+}
+/// `pelican-stats --setup-reports`: the same without a window.
+pub fn install_reports_from_terminal() -> Result<(), String> {
+    let last = std::cell::Cell::new(-1);
+    install_quarto(&runtime::default_root(), &|s| if let Step::Working(t, f) = s { let k = (f * 10.0) as i32; if last.replace(k) != k { println!("{t}"); } })
 }
 
 /// Install R from a file, the copy shipped in the app, or the pinned download.
@@ -136,7 +155,7 @@ impl Setup {
         if let Ok(lock) = &self.lock {
             let n = lock.packages.len();
             let line = if self.pkgs.is_empty() { format!("Add-ons: all {n} installed (snapshot {})", lock.snapshot_date().unwrap_or("?")) }
-                else { format!("Add-ons: {} of {n} to install (haven and what it needs)", self.pkgs.len()) };
+                else { format!("Add-ons: {} of {n} to install", self.pkgs.len()) };
             ui.label(RichText::new(line).size(crate::TYPE_SMALL).color(pl.quiet)).on_hover_text(
                 self.pkgs.iter().map(|p| match p { packages::Problem::Missing(n) => format!("{n}: missing"), packages::Problem::Wrong(n, w, h) => format!("{n}: {h}, needs {w}") }).collect::<Vec<_>>().join("\n"));
         }
@@ -151,6 +170,16 @@ impl Setup {
             Step::Failed(e) => { ui.add_space(8.0); ui.label(RichText::new(format!("Could not finish: {e}")).color(pl.err)); }
             _ => {}
         }
+        if ok && runtime::quarto_program().is_none() && !busy {
+            ui.add_space(8.0);
+            ui.horizontal(|ui| {
+                ui.label(RichText::new("Reports and Word files: not installed").size(crate::TYPE_SMALL).color(pl.quiet));
+                if ui.button("Install (240 MB)").on_hover_text("Downloads Quarto, the pinned report tool, and checks it").clicked() {
+                    let root = self.root.clone();
+                    self.work(&ctx, move |set| install_quarto(&root, &set));
+                }
+            });
+        } else if ok && !busy { ui.label(RichText::new("Reports and Word files: ready").size(crate::TYPE_SMALL).color(pl.quiet)); }
         ui.add_space(12.0);
         if self.confirm_reset {
             ui.horizontal(|ui| {

@@ -80,7 +80,7 @@ pelican_table <- function(name, b, se, info, df = NULL, level = 95, head = "Coef
   for (i in seq_along(b)) {
     if (nzchar(info$group[i]) && info$group[i] != now) say(sprintf("%12s %s", short(info$group[i], 12), bar))
     now <- info$group[i]
-    say(sprintf("%12s %s %s %s %8.2f %8.3f %s %s", short(info$label[i], 12), bar, fw(b[i], 10), fw(se[i], 10), z[i], p[i], fw(lo[i], 12), fw(hi[i], 11)))
+    say(sprintf("%12s %s %s %s %8.2f %8.3f %s %s", short(info$label[i], 12), bar, fw(b[i], 10), fw(se[i], 10), z[i], p[i], fw(lo[i], 11), fw(hi[i], 11)))
   }
   say(strrep("\u2500", 78))
 }

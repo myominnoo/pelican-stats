@@ -5,8 +5,8 @@ Made by `cargo test coverage::tests::report` from `coverage.csv` and `results.js
 
 | Tier | Commands | Done | Partial | Missing | Passed against Stata | Passed against R |
 |---|---|---|---|---|---|---|
-| 1 | 65 | 52 | 13 | 0 | 1 | 29 |
-| 2 | 1 | 1 | 0 | 0 | 0 | 0 |
+| 1 | 71 | 56 | 15 | 0 | 1 | 29 |
+| 2 | 6 | 4 | 2 | 0 | 0 | 0 |
 
 | Benchmark | Result | Largest relative difference |
 |---|---|---|

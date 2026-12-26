@@ -10,10 +10,14 @@ pub enum Kind { Cmd, Text, Err, Banner }
 pub enum Graph {
     Hist { var: String, bins: Vec<(f64, f64, f64)> }, // (lo, hi, density)
     Scatter { x: String, y: String, pts: Vec<[f64; 2]>, fit: Option<(f64, f64)> },
+    /// Drawn by R; read from its picture file.
+    Picture(std::sync::Arc<eframe::egui::ColorImage>),
 }
 
 #[derive(Default)]
-pub struct Out { pub lines: Vec<(Kind, String)>, pub graph: Option<Graph>, pub browse: bool, pub open_dialog: bool }
+pub struct Out { pub lines: Vec<(Kind, String)>, pub graph: Option<Graph>, pub browse: bool, pub open_dialog: bool,
+    /// Picture files R drew, for the report, each with the number of lines before it.
+    pub graphs: Vec<(usize, std::path::PathBuf)> }
 
 impl Out {
     pub fn error(line: &str, message: &str) -> Self { Out { lines: vec![(Kind::Cmd, format!(". {line}")), (Kind::Err, message.into())], ..Default::default() } }
@@ -65,14 +69,14 @@ fn take_weight(rest: &mut String) -> Option<(String, String)> {
 }
 
 /// Commands this file answers itself, with their shortest abbreviations.
-const BUILT_IN: [(&str, usize); 26] = [("help", 1), ("sysuse", 6), ("example", 7), ("use", 3), ("import", 6), ("insheet", 7), ("save", 4), ("export", 6), ("outsheet", 8),
+const BUILT_IN: [(&str, usize); 27] = [("report", 6), ("help", 1), ("sysuse", 6), ("example", 7), ("use", 3), ("import", 6), ("insheet", 7), ("save", 4), ("export", 6), ("outsheet", 8),
     ("frame", 5), ("frames", 6), ("clear", 5), ("describe", 1), ("list", 1), ("count", 3), ("tab1", 4), ("generate", 1), ("replace", 7), ("egen", 4), ("drop", 4),
     ("keep", 4), ("rename", 3), ("sort", 4), ("gsort", 5), ("browse", 2), ("edit", 2)];
 pub fn is_builtin(word: &str) -> bool {
     word == "set" || BUILT_IN.iter().any(|(full, min)| word.len() >= *min && full.starts_with(word)) || crate::rcmd::find(word).is_some()
 }
 /// R commands that also have built-in maths for a computer without the private R, with the options it knows.
-const WITHOUT_R: [(&str, &[&str]); 8] = [("summarize", &["detail"]), ("tabulate", &["chi2", "lrchi2"]), ("correlate", &[]), ("pwcorr", &[]), ("regress", &["noconstant"]),
+const WITHOUT_R: [(&str, &[&str]); 10] = [("histogram", &["bin"]), ("scatter", &["fit", "lfit"]), ("summarize", &["detail"]), ("tabulate", &["chi2", "lrchi2"]), ("correlate", &[]), ("pwcorr", &[]), ("regress", &["noconstant"]),
     ("logit", &["noconstant"]), ("logistic", &["noconstant"]), ("ttest", &["by", "unequal", "welch"])];
 
 fn find_word(s: &str, w: &str) -> Option<usize> {
@@ -119,6 +123,8 @@ pub struct Interp {
     pub ado: crate::ado::Ado,
     /// The rows of the group that runs now, under `by group:`.
     pub by_mask: Option<std::sync::Arc<Vec<bool>>>,
+    /// What was done so far, for `report`.
+    pub session: Vec<crate::report::Entry>,
 }
 
 /// Example studies shipped with the app (bench/data/make_*.R): name, labelled .dta, title.
@@ -133,14 +139,14 @@ const RULE: &str = "─";
 fn rule(n: usize) -> String { RULE.repeat(n) }
 
 impl Interp {
-    pub fn new() -> Self { Interp { ds: Dataset::default(), frames: Default::default(), r: None, r_tried: false, r_in_sync: false, ado: Default::default(), by_mask: None } }
+    pub fn new() -> Self { Interp { ds: Dataset::default(), frames: Default::default(), r: None, r_tried: false, r_in_sync: false, ado: Default::default(), by_mask: None, session: vec![] } }
 
     /// As on a computer without the private R: only the built-in maths. For the quick tests.
     #[cfg(test)]
     pub fn without_r() -> Self { Interp { r_tried: true, ..Interp::new() } }
 
     /// What the window draws while a command runs: the same data (shared, not copied), no R.
-    pub fn view(&self) -> Self { Interp { ds: self.ds.clone(), frames: self.frames.clone(), r: None, r_tried: false, r_in_sync: false, ado: self.ado.clone(), by_mask: None } }
+    pub fn view(&self) -> Self { Interp { ds: self.ds.clone(), frames: self.frames.clone(), r: None, r_tried: false, r_in_sync: false, ado: self.ado.clone(), by_mask: None, session: vec![] } }
     pub fn r_pid(&self) -> Option<u32> { self.r.as_ref().map(|r| r.pid()) }
     pub fn warm_up(&mut self) { self.r_session(); }
     /// R is gone or new: start it again when a command needs it, and send the data again.
@@ -235,6 +241,18 @@ impl Interp {
         Ok(m)
     }
 
+    /// Show the graph R drew in the last command, if any.
+    fn take_graph(&mut self, o: &mut Out) -> Result<(), String> {
+        let Some(r) = self.r_running() else { return Ok(()) };
+        let file = r.eval("pelican_take_graph()")?;
+        if file.trim().is_empty() { return Ok(()); }
+        let path = std::path::PathBuf::from(file.trim_end_matches('\n'));
+        let img = image::open(&path).map_err(|e| format!("the graph could not be read: {e}"))?.to_rgba8();
+        o.graph = Some(Graph::Picture(eframe::egui::ColorImage::from_rgba_unmultiplied([img.width() as usize, img.height() as usize], &img).into()));
+        o.graphs.push((o.lines.len(), path));
+        Ok(())
+    }
+
     fn need_data(&self) -> Result<(), String> {
         if self.ds.vars.is_empty() { Err("no variables defined".into()) } else { Ok(()) }
     }
@@ -246,10 +264,14 @@ impl Interp {
         if let Some(name) = crate::rcmd::find(&p.cmd).filter(|_| !ours) {
             if let Some(lines) = self.run_in_r(name, &p)? {
                 o.lines.extend(lines.into_iter().map(|l| (Kind::Text, l)));
-                return Ok(());
+                return self.take_graph(o);
             }
             let Some((_, options)) = WITHOUT_R.iter().find(|w| w.0 == name) else { return Err(format!("{name} needs R (Settings → Runtime)")); };
             if let Some((other, _)) = crate::rcmd::options(&p.opts)?.into_iter().find(|(n, _)| !options.iter().any(|o| o.starts_with(n.as_str()))) { return Err(format!("{name}: option {other} needs R (Settings → Runtime)")); }
+        }
+        if p.cmd == "report" {
+            o.lines.extend(self.report(&p.rest, &p.opts, o)?.into_iter().map(|l| (Kind::Text, l)));
+            return Ok(());
         }
         if let Some((kind, _)) = &p.weight { return Err(format!("{} does not take {kind}s here", p.cmd)); }
         if p.cmd == "tab1" {
@@ -608,7 +630,7 @@ impl Interp {
             for x in &xs { cnt[(((x - lo) / w) as usize).min(k - 1)] += 1.0; }
             t(format!("(bin={k}, start={}, width={})", fmt_g(lo), fmt_g(w)));
             o.graph = Some(Graph::Hist { var: self.ds.vars[i].name.clone(), bins: cnt.iter().enumerate().map(|(j, c)| (lo + j as f64 * w, lo + (j + 1) as f64 * w, c / (n * w))).collect() });
-        } else if is("scatter", 2) || c == "twoway" {
+        } else if is("scatter", 2) {
             self.need_data()?;
             let args: Vec<String> = p.args.iter().filter(|a| *a != "scatter" && *a != "lfit").cloned().collect();
             let vl = self.ds.varlist(&args)?;
@@ -776,7 +798,7 @@ impl Interp {
             let name = if a < vl.len() - 1 { self.ds.vars[vl[a + 1]].name.clone() } else { "_cons".into() };
             let se = (s2 * inv[a][a]).sqrt();
             let tv = beta[a] / se;
-            t(format!("{:>12} │ {} {} {:>8.2} {:>8.3} {} {}", short(&name, 12), fw(beta[a], 10), fw(se, 10), tv, t_p2(tv, df_r), fw(beta[a] - tc * se, 12), fw(beta[a] + tc * se, 11)));
+            t(format!("{:>12} │ {} {} {:>8.2} {:>8.3} {} {}", short(&name, 12), fw(beta[a], 10), fw(se, 10), tv, t_p2(tv, df_r), fw(beta[a] - tc * se, 11), fw(beta[a] + tc * se, 11)));
         }
         t(rule(78));
         Ok(())
@@ -838,7 +860,7 @@ impl Interp {
             let se = cov[a][a].sqrt();
             let z = beta[a] / se;
             let (est, elo, ehi) = if odds { (beta[a].exp(), (beta[a] - 1.95996398454 * se).exp(), (beta[a] + 1.95996398454 * se).exp()) } else { (beta[a], beta[a] - 1.95996398454 * se, beta[a] + 1.95996398454 * se) };
-            t(format!("{:>12} │ {} {} {:>8.2} {:>8.3} {} {}", short(&name, 12), fw(est, 10), fw(se, 10), z, chi2_upper(z * z, 1.0), fw(elo, 12), fw(ehi, 11)));
+            t(format!("{:>12} │ {} {} {:>8.2} {:>8.3} {} {}", short(&name, 12), fw(est, 10), fw(se, 10), z, chi2_upper(z * z, 1.0), fw(elo, 11), fw(ehi, 11)));
         }
         t(rule(78));
         Ok(())
@@ -1039,6 +1061,12 @@ Models (i.x = categories, a##b = with interaction, c.x = number)
   regress y x1 i.x2 [, robust vce(cluster id)] · logit · logistic · probit · poisson [, irr exposure(t)]
   after a model: predict new · test · lincom · margins g · margins, dydx(*) · estat ic|vif|gof|roc
   stset time, failure(died) · sts list|test g · stcox x1 i.x2
+Graphs and publishing
+  histogram x [, normal by(g)] · scatter y x [, group(g) lfit] · line y x · twoway (scatter y x) (lfit y x)
+  graph box|bar y, over(g) · qnorm x · sts graph, by(g) ci · coefplot (after a model)
+  graph export \"file.png\"   also .pdf .tif .jpg
+  table1 age i.race smoke, by(g) [export(\"file.docx\")] · etable [, export(\"file.docx\")] · estimates store name
+  report using \"file.html\"  all results so far as a document, also .docx
 Programming
   local a 1 · global b 2 · scalar s = r(mean) · display exp · do \"file.do\"
   foreach v of varlist a b { ... } · forvalues i = 1/10 { ... } · while · if / else

@@ -140,6 +140,58 @@
       "output_type": "table",
       "example_prompts": ["Correlation between age, weight and birth weight"],
       "version": "1.0.0"
+    },
+    {
+      "id": "table1",
+      "title": "Table 1: describe the study groups",
+      "stata_command": "table1 {variables}, {options}",
+      "r_command": "pelican_table1({variables}{options})",
+      "arguments": [
+        { "name": "variables", "type": "variable_list", "required": true },
+        { "name": "by", "type": "variable", "required": false, "option": true }
+      ],
+      "checks": [
+        { "type": "categorical", "argument": "by" }
+      ],
+      "output_type": "table",
+      "example_prompts": ["Make a Table 1 by smoking", "Baseline characteristics by treatment group"],
+      "version": "1.0.0"
+    },
+    {
+      "id": "histogram",
+      "title": "Histogram",
+      "stata_command": "histogram {variable}, {options}",
+      "r_command": "pelican_histogram({variable}{options})",
+      "arguments": [
+        { "name": "variable", "type": "variable", "required": true },
+        { "name": "by", "type": "variable", "required": false, "option": true },
+        { "name": "normal", "type": "boolean", "required": false }
+      ],
+      "checks": [
+        { "type": "numeric", "argument": "variable" }
+      ],
+      "output_type": "graph",
+      "example_prompts": ["Show the distribution of birth weight"],
+      "version": "1.0.0"
+    },
+    {
+      "id": "scatter",
+      "title": "Scatter plot",
+      "stata_command": "scatter {y} {x}, {options}",
+      "r_command": "pelican_scatter({y}{x}{options})",
+      "arguments": [
+        { "name": "y", "type": "variable", "required": true },
+        { "name": "x", "type": "variable", "required": true },
+        { "name": "group", "type": "variable", "required": false, "option": true },
+        { "name": "lfit", "type": "boolean", "required": false }
+      ],
+      "checks": [
+        { "type": "numeric", "argument": "y" },
+        { "type": "numeric", "argument": "x" }
+      ],
+      "output_type": "graph",
+      "example_prompts": ["Plot birth weight against the mother's weight with a fitted line"],
+      "version": "1.0.0"
     }
   ]
 }

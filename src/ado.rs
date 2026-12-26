@@ -134,6 +134,7 @@ impl Interp {
         while self.ado.temps.pop().is_some() {}
         self.by_mask = None;
         self.ds.by = None;
+        self.session.extend(crate::report::Entry::new(&o));
         o
     }
 

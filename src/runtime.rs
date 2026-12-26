@@ -195,6 +195,14 @@ pub fn choose_source(pin: &RPin, shipped: Option<&Path>) -> Result<Source, Strin
 pub const QUARTO_JSON: &str = include_str!("../runtime/quarto-version.json");
 pub fn quarto_pin() -> Result<RPin, String> { RPin::parse(QUARTO_JSON) }
 
+/// Where the private Quarto is, or will be.
+pub fn quarto_path() -> PathBuf {
+    let v = quarto_pin().map(|p| p.r_version).unwrap_or_default();
+    default_root().join(format!("quarto-{v}")).join("bin").join(if cfg!(windows) { "quarto.exe" } else { "quarto" })
+}
+/// The private Quarto, when it is installed.
+pub fn quarto_program() -> Option<PathBuf> { Some(quarto_path()).filter(|p| p.is_file()) }
+
 /// Unpack a checked Quarto archive into `<root>/quarto-<version>/` (macOS/Linux .tar.gz).
 pub fn install_quarto(archive: &Path, root: &Path, version: &str) -> Result<PathBuf, String> {
     let home = root.join(format!("quarto-{version}"));

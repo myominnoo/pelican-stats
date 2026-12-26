@@ -12,10 +12,15 @@ Pelican Stats ships or downloads the software below. Each keeps its own licence.
 ## R packages
 Installed from a fixed CRAN snapshot (task B1). Each package keeps its own licence (see each package's DESCRIPTION file). A list with versions and licences is written at install time.
 
+## Quarto 1.11.9
+Reports and Word files. Downloaded from https://github.com/quarto-dev/quarto-cli only when the user asks for it, checked with SHA-256 (`runtime/quarto-version.json`), and run as a separate program. Licence: MIT. It carries Pandoc (GPL-2 or later) and other tools; their licences are in its `share` folder.
+
 ## Example data
 Low birth weight study, from the R package MASS (`birthwt`; Venables & Ripley; GPL-2 | GPL-3). Original source: Hosmer, D.W. and Lemeshow, S. (1989) Applied Logistic Regression. Wiley. Data collected at Baystate Medical Center, Springfield, MA, 1986.
 
 Infertility after abortion study, from base R (`datasets::infert`; GPL-2 | GPL-3). Original source: Trichopoulos et al. (1976) Br. J. of Obst. and Gynaec. 83, 645-650.
+
+Lung cancer survival data for the tests (`bench/data/lung.csv`), from the R package survival (LGPL-2 or later). Original source: Loprinzi et al. (1994) J. Clin. Oncol. 12, 601-607.
 
 ## Fonts
 - Figtree — SIL Open Font License 1.1 (`assets/fonts/OFL-Figtree.txt`).

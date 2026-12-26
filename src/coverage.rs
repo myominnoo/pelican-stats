@@ -23,7 +23,7 @@ mod tests {
     #[test]
     fn valid() {
         let rows = rows();
-        let tests = ["commands.rs", "ado.rs", "frames.rs", "rcmd.rs"].map(|f| { let t = std::fs::read_to_string(Path::new(env!("CARGO_MANIFEST_DIR")).join("src").join(f)).unwrap(); t.split("mod tests").nth(1).unwrap_or("").to_string() }).join(" ");
+        let tests = ["commands.rs", "ado.rs", "frames.rs", "rcmd.rs", "report.rs"].map(|f| { let t = std::fs::read_to_string(Path::new(env!("CARGO_MANIFEST_DIR")).join("src").join(f)).unwrap(); t.split("mod tests").nth(1).unwrap_or("").to_string() }).join(" ");
         let mut seen = std::collections::HashSet::new();
         for r in &rows {
             assert!(seen.insert(&r.command), "{} is listed twice", r.command);

@@ -27,6 +27,7 @@ mod project;
 mod rbridge;
 mod rcmd;
 mod registry;
+mod report;
 mod runtime;
 mod settings;
 mod setup_ui;
@@ -102,6 +103,8 @@ struct App {
     ai_result: Option<Receiver<Result<registry::Plan, String>>>,
     registry: registry::Registry,
     show_ai: bool,
+    /// The picture on screen and its texture.
+    graph_texture: Option<(std::sync::Arc<egui::ColorImage>, egui::TextureHandle)>,
     last_graph: Option<Graph>,
     /// Open the Data Editor once the next command (a frame change) has run.
     open_browser_next: bool,
@@ -129,7 +132,7 @@ impl App {
             show_browser: false, selected_var: None, var_filter: String::new(), screenshot, frame: 0, focus_cmd: true, theme: 1, show_settings: false, settings_section: 0, text_size: TYPE_CODE,
             rscript_path, r_connected, r_status_detail,
             ai_backends, ai_selected: 0, ai_prompt: String::new(), ai_mode_run: Default::default(), ai_run: None, ai_privacy: ai::Privacy::default(), ai_mode: false,
-            ai_status, ai_result: None, registry, show_ai: false, last_graph: None, open_browser_next: false, renaming: None, settings_shown: false, setup: setup_ui::Setup::new(),
+            ai_status, ai_result: None, registry, show_ai: false, last_graph: None, graph_texture: None, open_browser_next: false, renaming: None, settings_shown: false, setup: setup_ui::Setup::new(),
             ctx, job: None, waiting: Default::default(), r_new: false,
         };
         if let Ok(dir) = std::env::current_dir() {
@@ -177,12 +180,17 @@ impl App {
         for l in logo { a.log.push((Kind::Banner, format!("{l}\u{1f}\u{1f}"))); }
         a.log.push((Kind::Text, String::new()));
         for (k, v) in info.iter().filter(|(k, _)| !k.is_empty()) {
-            a.log.push((Kind::Banner, format!("\u{1f}{:<10}\u{1f}{v}", format!("{k}:"))));
+            a.log.push((Kind::Banner, format!("\u{1f}{:<12}\u{1f}{v}", format!("{k}:"))));
         }
         a.log.push((Kind::Text, String::new()));
         a.warm_up();
         if a.screenshot.is_some() {
-            for c in ["sysuse", "summarize", "regress bwt age lwt smoke"] { a.submit(c.into()); }
+            // --screenshot file.png [command ...]; `ai <plan>` shows an AI answer's steps
+            let mut wanted: Vec<String> = std::env::args().skip_while(|x| x != "--screenshot").skip(2).collect();
+            if wanted.is_empty() { wanted = ["sysuse", "summarize", "regress bwt age lwt smoke"].map(String::from).to_vec(); }
+            for c in wanted {
+                match c.strip_prefix("ai ").map(registry::plan) { Some(Ok(plan)) => a.ai_run = Some(ai_run::Run::new(plan, &a.registry)), Some(Err(e)) => a.ai_status = e, None => a.submit(c) }
+            }
         }
         a
     }
@@ -291,6 +299,10 @@ impl eframe::App for App {
                         }
                     }
                     ui.separator();
+                    if ui.button("Save results as a report…").clicked() {
+                        ui.close_menu();
+                        if let Some(f) = rfd::FileDialog::new().set_file_name("report.html").add_filter("Web page", &["html"]).add_filter("Word", &["docx"]).save_file() { self.submit(format!("report using \"{}\", replace", f.display())); }
+                    }
                     if ui.button("Clear results").clicked() { ui.close_menu(); self.log.clear(); }
                     if ui.button("Quit").clicked() { ctx.send_viewport_cmd(egui::ViewportCommand::Close); }
                 });
@@ -307,7 +319,10 @@ impl eframe::App for App {
                 });
                 ui.menu_button("Graphics", |ui| {
                     let v = self.selected_var.and_then(|i| self.interp.ds.vars.get(i)).map(|v| v.name.clone());
-                    if ui.add_enabled(v.is_some(), egui::Button::new("Histogram of selected variable")).clicked() { ui.close_menu(); self.submit(format!("histogram {}", v.unwrap())); }
+                    let v = v.unwrap_or_default();
+                    for (l, c) in [("Histogram of selected variable", format!("histogram {v}")), ("Box plot of selected variable", format!("graph box {v}")), ("Normal plot of selected variable", format!("qnorm {v}"))] {
+                        if ui.add_enabled(!v.is_empty(), egui::Button::new(l)).clicked() { ui.close_menu(); self.submit(c); }
+                    }
                 });
                 ui.menu_button("Help", |ui| { if ui.button("Command list").clicked() { ui.close_menu(); self.submit("help".into()); } });
                 let (r, _) = ui.allocate_exact_size(egui::vec2(1.0, 18.0), egui::Sense::hover());
@@ -734,6 +749,26 @@ impl eframe::App for App {
         // ---------- Graph window ----------
         if let Some(g) = self.graph.clone() {
             let mut open = true;
+            let picture = match &g {
+                Graph::Picture(p) => {
+                    // one texture for each picture, kept while it is shown
+                    if self.graph_texture.as_ref().is_none_or(|(shown, _)| !std::sync::Arc::ptr_eq(shown, p)) { self.graph_texture = Some((p.clone(), ctx.load_texture("graph", p.clone(), egui::TextureOptions::LINEAR))); }
+                    self.graph_texture.as_ref().map(|t| t.1.clone())
+                }
+                _ => None,
+            };
+            if let Some(texture) = picture {
+                let mut save = false;
+                egui::Window::new("Graph").open(&mut open).default_size([700.0, 540.0]).resizable(true).show(ctx, |ui| {
+                    save = ui.button("Save graph as…").clicked();
+                    let room = ui.available_size().max(egui::vec2(280.0, 200.0));
+                    let size = texture.size_vec2();
+                    ui.allocate_ui(room, |ui| ui.centered_and_justified(|ui| ui.add(egui::Image::new((texture.id(), size * (room.x / size.x).min(room.y / size.y))))));
+                });
+                if save { if let Some(f) = rfd::FileDialog::new().set_file_name("graph.png").add_filter("Picture", &["png", "tif", "jpg"]).add_filter("PDF", &["pdf"]).save_file() { self.submit(format!("graph export \"{}\", replace", f.display())); } }
+                if !open { self.graph = None; }
+                return;
+            }
             egui::Window::new("Graph").open(&mut open).default_size([560.0, 420.0]).resizable(true).show(ctx, |ui| draw_graph(ui, &g));
             if !open { self.graph = None; }
         }
@@ -848,6 +883,7 @@ fn draw_graph(ui: &mut egui::Ui, g: &Graph) {
             let mm = |f: &dyn Fn(&[f64; 2]) -> f64| { let lo = pts.iter().map(f).fold(f64::INFINITY, f64::min); let hi = pts.iter().map(f).fold(f64::NEG_INFINITY, f64::max); let pad = (hi - lo).max(1e-9) * 0.05; (lo - pad, hi + pad) };
             (mm(&|p| p[0]), mm(&|p| p[1]), x.clone(), y.clone())
         }
+        Graph::Picture(_) => return, // shown as an image
     };
     let tx = |x: f64| plot.left() + ((x - xr.0) / (xr.1 - xr.0)) as f32 * plot.width();
     let ty = |y: f64| plot.bottom() - ((y - yr.0) / (yr.1 - yr.0)) as f32 * plot.height();
@@ -872,6 +908,7 @@ fn draw_graph(ui: &mut egui::Ui, g: &Graph) {
                 p.line_segment([egui::pos2(tx(xr.0), ty(a + b * xr.0)), egui::pos2(tx(xr.1), ty(a + b * xr.1))], egui::Stroke::new(2.0_f32, Color32::from_rgb(144, 53, 59)));
             }
         }
+        Graph::Picture(_) => {}
     }
     p.text(egui::pos2(plot.center().x, rect.bottom() - 6.0), egui::Align2::CENTER_BOTTOM, xl, FontId::proportional(TYPE_LABEL), Color32::BLACK);
     p.text(egui::pos2(rect.left() + 4.0, plot.top() - 4.0), egui::Align2::LEFT_BOTTOM, yl, FontId::proportional(TYPE_LABEL), Color32::from_rgb(0x16, 0x59, 0xC4));
@@ -884,6 +921,11 @@ fn nice(v: f64) -> String {
 
 fn main() -> eframe::Result<()> {
     let args: Vec<String> = std::env::args().collect();
+    if args.iter().any(|a| a == "--setup-reports") {
+        let done = setup_ui::install_reports_from_terminal();
+        println!("{}", done.as_ref().map_or_else(|e| e.clone(), |_| "The report tool is ready.".into()));
+        std::process::exit(i32::from(done.is_err()));
+    }
     if let Some(i) = args.iter().position(|a| a == "--setup") {
         match setup_ui::install_from_terminal(args.get(i + 1).map(PathBuf::from)) {
             Ok(()) => println!("R is ready."),

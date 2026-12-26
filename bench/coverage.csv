@@ -48,7 +48,7 @@ signrank,1,done,,hypothesis,R,"exact p-values"
 kwallis,1,done,by,hypothesis,R,
 swilk,1,done,,hypothesis,R,
 stset,1,partial,failure,survival,R,"enter() id() origin() scale()"
-sts,1,partial,list test by,survival,R,
+sts,1,partial,list test graph by ci failure,survival,R,
 stcox,1,done,nohr efron robust vce(cluster) level,survival,R,"tvc strata"
 merge,1,done,1:1 m:1 1:m keep keepusing update replace nogenerate generate,,app tests,
 append,1,done,generate,,app tests,
@@ -65,3 +65,14 @@ duplicates,1,done,report list tag drop,,app tests,
 order,1,done,last after before,,app tests,
 xtile,1,done,nquantiles,,app tests,
 frame,2,done,list change copy rename drop,,app tests,
+histogram,1,done,bin width frequency percent normal by titles,,app tests,
+scatter,1,done,by group lfit titles,,app tests,
+line,1,done,by group titles,,app tests,
+twoway,1,partial,"scatter line connected lfit lfitci qfit lowess",,app tests,"if inside a plot; other plot types"
+graph,1,partial,box bar hbox hbar twoway export,,app tests,"other graph types; look differs from Stata by design"
+qnorm,1,done,titles,,app tests,
+coefplot,2,done,level eform titles,,app tests,"own command: forest plot of the last model"
+table1,2,done,by median nop nototal digits title export,,app tests,"own command"
+etable,2,partial,estimates level eform title export,,app tests,"layout is our own"
+estimates,2,partial,store dir clear,,app tests,"restore table"
+report,2,done,title replace,,app tests,"own command"

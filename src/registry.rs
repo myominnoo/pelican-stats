@@ -64,6 +64,7 @@ pub enum CheckType {
 pub enum OutputType {
     Table,
     Model,
+    Graph,
 }
 
 #[derive(Debug, Deserialize, PartialEq)]

@@ -18,6 +18,7 @@ pub fn rscript(home: &Path, library: &Path) -> Command {
         .env("R_LIBS_USER", library)
         .env("R_LIBS", "")
         .env("R_LIBS_SITE", "")
+        .env("PELICAN_QUARTO", crate::runtime::quarto_path())
         .env("R_PROFILE_USER", "")
         .env("R_ENVIRON_USER", "")
         .env_remove("R_PROFILE")
@@ -50,7 +51,7 @@ pub fn session_info(root: &Path, version: &str, lock: &crate::packages::Lock) ->
 }
 
 /// The server and the Pelican R functions it serves (one file per command, runtime/pelican/).
-const SERVER_R: &str = concat!(include_str!("../runtime/pelican/core.R"), "\n", include_str!("../runtime/pelican/io.R"), "\n", include_str!("../runtime/pelican/frames.R"), "\n", include_str!("../runtime/pelican/summarize.R"), "\n", include_str!("../runtime/pelican/tables.R"), "\n", include_str!("../runtime/pelican/models.R"), "\n", include_str!("../runtime/pelican/tests.R"), "\n", include_str!("../runtime/pelican/survival.R"), "\n", include_str!("../runtime/pelican/manage.R"), "\n", include_str!("../runtime/server.R"));
+const SERVER_R: &str = concat!(include_str!("../runtime/pelican/core.R"), "\n", include_str!("../runtime/pelican/io.R"), "\n", include_str!("../runtime/pelican/frames.R"), "\n", include_str!("../runtime/pelican/summarize.R"), "\n", include_str!("../runtime/pelican/tables.R"), "\n", include_str!("../runtime/pelican/models.R"), "\n", include_str!("../runtime/pelican/tests.R"), "\n", include_str!("../runtime/pelican/survival.R"), "\n", include_str!("../runtime/pelican/manage.R"), "\n", include_str!("../runtime/pelican/graphs.R"), "\n", include_str!("../runtime/pelican/publish.R"), "\n", include_str!("../runtime/server.R"));
 const MARK: char = '\u{1e}';
 
 /// One R process kept open for the whole session (task C1). Commands go in over stdin and the

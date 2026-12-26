@@ -114,5 +114,6 @@ fn run_r(interp: &mut Interp, code: &str, rscript: Option<&str>) -> Out {
         (None, None) => Err("R is not connected. Open Settings → Runtime to set it up.".into()),
     };
     match result { Ok(lines) => out.lines.extend(lines), Err(e) => out.lines.push((Kind::Err, e)) }
+    interp.session.extend(crate::report::Entry::new(&out));
     out
 }

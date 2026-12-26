@@ -115,20 +115,20 @@ Rule for E3 onward: when a result cannot be the same by design (random numbers, 
 ## Phase F — Tables, graphs and reports
 | # | St | Type | Task | Files | Verify |
 |---|---|---|---|---|---|
-| F1 | [ ] | F | Make one publication table (Table 1) in R. Show it in Results. Export it to Word. | `runtime/pelican/table1.R`, `registry/procedures.json`, `src/commands.rs` | `cargo test bench::table1` (needs R) |
-| F2 | [ ] | F | Make one graph (histogram) with ggplot2. Show it in the Graph window. | `runtime/pelican/histogram.R`, `src/main.rs` | `cargo test bench::histogram_png` (needs R) |
-| F3 | [ ] | F | Make a Quarto report from the session log. Include the session information. | `runtime/pelican/report.R`, `src/commands.rs` | `cargo test bench::report_html` (needs R) |
-| F4… | [ ] | F | Add each next table or graph type as one task (model table, box plot, scatter, Kaplan-Meier, forest). | per type | `cargo test bench::<type>` (needs R) |
+| F1 | [x] | F | `table1` in R: groups, tests, missing values. Shown in Results; saved as Word, HTML, Markdown or CSV. | `runtime/pelican/publish.R`, `registry/procedures.json` | `cargo test report::tests::publish -- --ignored` (needs R and Quarto) |
+| F2 | [x] | F | Histogram with ggplot2 (add-on and what it needs added to the lock), shown in the Graph window; `graph export`. | `runtime/pelican/graphs.R`, `runtime/renv.lock`, `src/main.rs` | the same test |
+| F3 | [x] | F | `report using "file.html"` (or .docx): the session's commands, results and graphs, with the versions used. Quarto is installed only when wanted (Settings, or `pelican-stats --setup-reports`). | `src/report.rs`, `src/setup_ui.rs` | the same test |
+| F4 | [x] | F | Model table (`etable`), scatter, line, box and bar plot, normal plot, Kaplan-Meier (`sts graph`), forest plot of a model (`coefplot`). | `runtime/pelican/graphs.R`, `runtime/pelican/publish.R` | the same test |
 
 ## Phase G — Ado interpreter
 | # | St | Type | Task | Files | Verify |
 |---|---|---|---|---|---|
-| G1 | [ ] | F | Run local and global macros and `display`. | `src/ado.rs`, `src/main.rs` | `cargo test ado::macros` |
-| G2 | [ ] | F | Run `program define … end` and call the program. | `src/ado.rs` | `cargo test ado::program` |
-| G3 | [ ] | F | Run `syntax` and `args`. | `src/ado.rs` | `cargo test ado::syntax` |
-| G4 | [ ] | F | Run `foreach`, `forvalues`, `while`, `if/else`. | `src/ado.rs` | `cargo test ado::loops` |
-| G5 | [ ] | F | Read and set `r()` and `e()`. | `src/ado.rs`, `src/commands.rs` | `cargo test ado::stored_results` |
-| G6 | [ ] | F | Find and load `.ado` files from the ado path. | `src/ado.rs` | `cargo test ado::autoload` |
+| G1 | [x] | F | Run local and global macros and `display`. | `src/ado.rs`, `src/main.rs` | `cargo test ado::tests::macros` |
+| G2 | [x] | F | Run `program define … end` and call the program. | `src/ado.rs` | `cargo test ado::tests::program` |
+| G3 | [x] | F | Run `syntax` and `args`. | `src/ado.rs` | `cargo test ado::tests::syntax` |
+| G4 | [x] | F | Run `foreach`, `forvalues`, `while`, `if/else`. | `src/ado.rs` | `cargo test ado::tests::loops` |
+| G5 | [x] | F | Read and set `r()` and `e()`. | `src/ado.rs`, `src/commands.rs` | `cargo test ado::tests::stored_results` |
+| G6 | [x] | F | Find and load `.ado` files from the ado path. | `src/ado.rs` | `cargo test ado::tests::autoload` |
 
 ## Phase H — Mata interpreter (our own code, subset first)
 | # | St | Type | Task | Files | Verify |

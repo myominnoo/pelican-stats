@@ -14,7 +14,7 @@ pelican_stset <- pelican_command(options = c(failure = 1, clear = 5), run = func
   say("", sprintf("Survival-time data: time %s, failure event %s", new$time, if (is.null(o$failure)) "(every observation)" else o$failure), strrep("\u2500", 61), sprintf("%10s  %s", g(c(nrow(d), sum(!k), sum(k), sum(s$event[k]), sum(s$time[k]))), c("total observations", "left out (missing or not above zero)", "observations used", "failures", "total time at risk")))
   list(r = list(N = sum(k), N_fail = sum(s$event[k]), risk = sum(s$time[k])))
 })
-pelican_sts <- pelican_command(options = c(by = 2, at = 2, wilcoxon = 1, logrank = 1), run = function(v, o, d) {
+pelican_sts <- pelican_command(options = c(by = 2, at = 2, wilcoxon = 1, logrank = 1, ci = 2, failure = 4, title = 2, xtitle = 3, ytitle = 3, note = 4), run = function(v, o, d) {
   what <- if (length(v)) v[1] else "list"; s <- st_data(d); by <- if (!is.null(o$by)) pelican_find(o$by) else if (startsWith(what, "t") && length(v) > 1) pelican_find(v[2])
   f <- if (is.null(by)) factor(rep("", nrow(d))) else pelican_factor(d[[by]]); k <- s$ok & !is.na(f); t <- s$time[k]; e <- s$event[k]; f <- droplevels(f[k])
   if (startsWith(what, "t")) {
@@ -23,7 +23,7 @@ pelican_sts <- pelican_command(options = c(by = 2, at = 2, wilcoxon = 1, logrank
     i <- seq_len(length(L) - 1); chi <- drop(U[i] %*% solve(V[i, i, drop = FALSE], U[i])); df <- length(i); p <- stats::pchisq(chi, df, lower.tail = FALSE)
     say("", paste(if (w) "Wilcoxon (Breslow-Gehan)" else "Log-rank", "test for equality of survivor functions"), "", sprintf("%12s %s %10s %10s", short(by, 12), bar, "Observed", "Expected"), rule(13, 22), sprintf("%12s %s %10.0f %10.2f", short(L, 12), bar, O, E), rule(13, 22), sprintf("%12s %s %10.0f %10.2f", "Total", bar, sum(O), sum(E)), "", sprintf("%20s = %7.2f", sprintf("chi2(%d)", df), chi), sprintf("%20s = %7.4f", "Pr>chi2", p)); return(list(r = list(chi2 = chi, df = df, p = p)))
   }
-  if (startsWith(what, "g")) stop("use: sts graph (opens the Graph window)", call. = FALSE)
+  if (startsWith(what, "g")) { km_graph(t, e, f, by, o, d); return(NULL) }
   fit <- summary(survival::survfit(survival::Surv(t, e) ~ f, conf.type = "log-log"), censored = FALSE); grp <- if (is.null(fit$strata)) rep(levels(f)[1], length(fit$time)) else levels(f)[as.integer(fit$strata)]
   say("", sprintf("%12s %8s %8s %10s %10s   [95%% conf. int.]", "Time", "At risk", "Fail", "Survivor", "Std. err.")); for (l in levels(f)) { if (nzchar(l)) say(paste0(" ", by, " = ", l)); i <- which(grp == l); say(sprintf("%12s %8.0f %8.0f %10.4f %10s %8s %8s", g(fit$time[i]), fit$n.risk[i], fit$n.event[i], fit$surv[i], dec(fit$std.err[i]), dec(fit$lower[i]), dec(fit$upper[i]))) }
   NULL

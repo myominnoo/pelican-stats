@@ -5,13 +5,14 @@ use crate::commands::{Interp, Parsed};
 use crate::expr::Value;
 
 /// Name, shortest abbreviation.
-const COMMANDS: [(&str, usize); 48] = [
+const COMMANDS: [(&str, usize); 58] = [
     ("summarize", 2), ("tabstat", 6), ("ci", 2), ("codebook", 8), ("misstable", 5), ("tabulate", 2), ("correlate", 3), ("pwcorr", 5),
     ("spearman", 8), ("cc", 2), ("cs", 2), ("regress", 3), ("logit", 4), ("logistic", 5), ("probit", 4), ("poisson", 4), ("predict", 4),
     ("test", 2), ("testparm", 5), ("lincom", 6), ("margins", 7), ("estat", 5), ("ttest", 5), ("prtest", 6), ("sdtest", 6), ("oneway", 3),
     ("ranksum", 4), ("signrank", 5), ("kwallis", 7), ("swilk", 5), ("stset", 5), ("sts", 3), ("stcox", 5), ("merge", 3), ("append", 3),
     ("reshape", 7), ("collapse", 8), ("contract", 8), ("expand", 6), ("recode", 6), ("encode", 6), ("decode", 6), ("destring", 6),
     ("tostring", 6), ("duplicates", 10), ("order", 5), ("xtile", 5), ("label", 3),
+    ("histogram", 4), ("scatter", 2), ("line", 4), ("twoway", 6), ("graph", 2), ("qnorm", 5), ("coefplot", 8), ("table1", 6), ("etable", 6), ("estimates", 3),
 ];
 
 pub fn names() -> impl Iterator<Item = &'static str> { COMMANDS.iter().map(|c| c.0) }
