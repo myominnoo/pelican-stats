@@ -87,6 +87,7 @@
       "group": "ttest",
       "value": "-2+v^2/((s1^2/n1)^2/(n1+1)+(s2^2/n2)^2/(n2+1))",
       "source": "ado/base/t/ttesti.ado lines 154-156"
-    }
+    },
+    {"name": "commands that run in R", "group": "general", "value": "standard published formulas, checked against R's own functions (bench/)", "source": "estimated: not compared with Stata yet (task E4)"}
   ]
 }

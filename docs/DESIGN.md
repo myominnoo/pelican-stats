@@ -95,7 +95,10 @@ Dialogs: every dialog uses the dialog kit in `src/main.rs` (`dialog_dim`, `dialo
 
 ## 6. UI/UX rules
 - Command and Ask AI are two modes of one input. Enter runs. Shift+Enter adds a new line.
-- AI output is a proposed command. The user approves it before it runs.
+- AI output is a proposed command. The user approves it before it runs. The AI steps card sits above the input box: one line for each step with its state, then Run this step, Skip, Stop. "Run all" runs the steps in order and stops at the first error. A draft (no ready-made procedure fits) can only be copied or put in the command box.
+- While a command runs, a row above the input box names it and shows a Stop button.
+- Graphs open in the Graph window: "Save graph as…" at the top, the picture below it, kept in proportion.
+- Settings → Runtime shows R, the add-ons, and the report tool (Quarto). Each has its state and one Install button with the download size.
 - Errors show in the Results pane in the error colour, with a short fix hint.
 - Long work shows progress and can be cancelled. The interface never freezes.
 - Menus and dialogs only build commands. They do not have their own logic.

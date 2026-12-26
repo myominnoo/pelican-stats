@@ -3,10 +3,18 @@
 A small desktop statistics app (Rust, eframe/egui 0.29) inspired by how Stata works: one command language, a Results log, History, Variables/Properties panes, a Data Editor and simple graphs. It is an independent rebuild: no Stata code, data, names or artwork are copied.
 
 ## Layout
-- `src/main.rs` — window, panes, toolbar/menus, Data Editor, Graph window, `--screenshot <png>` mode (draws ~120 frames, saves, exits; window opens without focus).
-- `src/commands.rs` — command parser (`cmd args [if exp] [in a/b] [, opts]`, abbreviations) and every command's output.
+- `src/main.rs` — window, panes, toolbar/menus, Data Editor, Graph window. Without a window: `--do file.do`, `--setup`, `--setup-reports`. `--screenshot <png> [command ...]` runs the commands, saves a picture and exits (`ai {plan}` as a command shows the AI steps card).
+- `src/commands.rs` — command parser (`cmd args [if exp] [in a/b] [, opts]`, abbreviations), the built-in commands and the few that also work without R (`WITHOUT_R`).
+- `src/rcmd.rs` — the commands that run in R (`COMMANDS`); `runtime/pelican/*.R` holds one `pelican_command()` for each. Add a command: write it there, add its name in `rcmd.rs`, a row in `bench/coverage.csv` and a test or benchmark.
+- `src/rbridge.rs` — the private R process; `src/jobs.rs` — commands on a background thread, Stop.
+- `src/ado.rs` — do-files: macros, loops, programs, `syntax`, stored results, `.ado` files.
+- `src/mata.rs`, `runtime/pelican/mata.R` — Mata translated to R.
+- `src/report.rs` — `report using`, through Quarto. `runtime/pelican/graphs.R`, `publish.R` — graphs, Table 1, model tables.
+- `src/registry.rs`, `registry/procedures.json`, `src/ai.rs`, `src/ai_run.rs` — what Ask AI may propose, and its steps.
+- `src/runtime.rs`, `src/packages.rs`, `src/setup_ui.rs` — install and check R, the pinned add-ons and Quarto.
 - `src/expr.rs` — expression language for `generate`/`replace`/`if`/`display`.
-- `src/data.rs` — dataset, CSV in/out, built-in synthetic example data, distributions (t, F, chi2), matrix inverse.
+- `src/data.rs` — dataset, CSV in/out, built-in example data, distributions, matrix inverse.
+- `bench/` — benchmarks against Stata (`summarize`) and R's own functions (the rest); `coverage.csv` lists every command and what is missing.
 - `MECHANICS.md` / `mechanics.json` — rules taken from the original, with function addresses; keep both in sync.
 
 Build: `cargo build`. Self-check: `cargo run -- --screenshot shots/now.png` (shots/ is ignored).
@@ -69,4 +77,4 @@ Do this review before each push, and when the owner asks.
 - After every completed change, summarize what changed, where to check it in the app, how to test it, and what comes next. Use plain words for the non-coding owner.
 - Write our own code from the rules; never paste decompiled code or Stata text/help into this repo.
 - Mark any formula not confirmed from the binary, ado-files or manuals as `estimated` in mechanics.json.
-- Ideas next: `logit`, a do-file editor, reading `.dta` files.
+- Ideas next: a do-file editor; Stata values for the benchmarks (E4).

@@ -1,7 +1,7 @@
 # Pelican Stats — Implementation tasks (tracker)
 
 Source: `docs/PLAN.md` (sections 6 and 7 are the decisions). Design: `docs/DESIGN.md`.
-Status: Phase A, S, B, C and M done (2026-12-06). D1–D5 done. Next: D6, after the owner says "proceed".
+Status: Phases A, S, B, C, D, E, F, G, H and M done (2026-12-26), except E4, which needs a computer with Stata. Only `summarize` is checked against Stata; the other benchmarks are checked against R's own functions.
 
 ## Rules
 1. Do one task at a time. Do the tasks in the given order.
@@ -143,4 +143,4 @@ Rule for E3 onward: when a result cannot be the same by design (random numbers, 
 Plan only. Do not divide into tasks until the owner asks.
 
 ## Next action
-Do task D6 only. Then stop and wait for "proceed".
+E4, when a computer with Stata is available. Phase I only when the owner asks for it.

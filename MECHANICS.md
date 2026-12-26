@@ -41,3 +41,6 @@ OLS, t and F distributions remain standard formulas (estimated).
 | Logistic result header | title "Logistic regression"; estimation header; chi2 and `Prob > chi2`; `Pseudo R2`; coefficient table or odds-ratio table | FUN_100844b30 (0x100844b30), ev_429257bc; FUN_1007df3b0 (0x1007df3b0), ev_814ac922 |
 
 The logit optimizer uses Newton/IRLS with step halving. The ML wrapper defaults coefficient and log-likelihood tolerance to 1e-6 and takes the iteration limit from `c(maxiter)` (`ml_5.ado` 852, ev_958cd89e); the installed optimizer help identifies that default as 16,000 (`optimize_11.sthlp` 1683, ev_d46104fe).
+
+## Commands that run in R (2026-12-26)
+The commands in `runtime/pelican/*.R` use the standard published formulas through R. The benchmarks in `bench/` compare them with R's own functions, not with Stata, so their agreement with Stata is estimated until task E4 is done. `summarize` is checked against Stata 14.1 output.
