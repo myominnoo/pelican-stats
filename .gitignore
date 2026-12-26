@@ -1,2 +1,17 @@
 /target
 /packaging/vendor/
+.DS_Store
+# Craft Anything records: private work files, never committed (AGENTS.md)
+/.d4-index.patch
+/craft.json
+/feed.json
+/usage.json
+/build-activity*.log
+/agent-session.jsonl
+/inbox/
+/checks/
+/capture/
+/attachments/
+/investigation.cany/
+/pinned/
+/shots/
