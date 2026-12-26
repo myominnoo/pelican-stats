@@ -73,6 +73,17 @@ impl Session {
         Ok(Session { child, input, output })
     }
 
+    pub fn pid(&self) -> u32 { self.child.id() }
+    /// The R process is no longer running.
+    pub fn ended(&mut self) -> bool { !matches!(self.child.try_wait(), Ok(None)) }
+    /// The user's own code: warnings and messages are part of the output.
+    pub fn user_code(&mut self, code: &str) -> Result<String, String> {
+        let code = code.replace('\\', "\\\\").replace('"', "\\\"").replace('\r', "").replace('\n', "\\n");
+        self.eval(&format!("pelican_user(\"{code}\")"))
+    }
+    /// Did the last user code change the dataset?
+    pub fn data_changed(&mut self) -> bool { self.eval("cat(pelican_user_changed())").is_ok_and(|o| o.trim() == "TRUE") }
+
     /// Run R code; return what it printed, or R's error message.
     pub fn eval(&mut self, code: &str) -> Result<String, String> {
         use std::io::{BufRead, Write};
@@ -142,6 +153,11 @@ impl Session {
     }
     /// The dataset's size in R: (variables, observations).
     pub fn shape(&mut self) -> Result<(usize, usize), String> { parse_shape(&self.eval("pelican_shape()")?) }
+}
+
+/// Ask R to stop what it is doing; the session stays open (server.R answers "stopped").
+pub fn interrupt(pid: u32) {
+    if cfg!(unix) { let _ = Command::new("/bin/kill").args(["-INT", &pid.to_string()]).status(); }
 }
 
 /// A path written inside an R string.

@@ -114,10 +114,11 @@ fn install_r(root: &std::path::Path, pin: &runtime::RPin, file: Option<PathBuf>,
 
 impl Setup {
 
-    /// Call every frame: picks up a finished install.
-    pub fn poll(&mut self) {
+    /// Call every frame: picks up a finished install (true once, when it finishes).
+    pub fn poll(&mut self) -> bool {
         let done = *self.step.lock().unwrap() == Step::Done;
         if done { self.refresh(); *self.step.lock().unwrap() = Step::Idle; }
+        done
     }
 
     /// The R setup content for the Settings page.

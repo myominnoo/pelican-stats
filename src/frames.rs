@@ -3,7 +3,7 @@
 
 use crate::data::Dataset;
 
-#[derive(Default)]
+#[derive(Clone, Default)]
 pub struct Frames {
     /// The active dataset's name ("" before anything is loaded).
     pub active: String,

@@ -6,6 +6,7 @@ mod data;
 mod download;
 mod expr;
 mod frames;
+mod jobs;
 /// Pelican suite look: Pelican Down's own `src/look.rs`, used directly (not a copy), so both apps
 /// always look the same. Needs the pelican-down repository beside this one (~/Documents/GitHub).
 #[path = "../../pelican-down/src/look.rs"]
@@ -101,10 +102,15 @@ struct App {
     /// Settings was open last frame (to bring it to the front once when it opens).
     settings_shown: bool,
     setup: setup_ui::Setup,
+    ctx: egui::Context,
+    /// The command running now, and the ones waiting for it.
+    job: Option<jobs::Job>,
+    waiting: std::collections::VecDeque<String>,
+    r_new: bool,
 }
 
 impl App {
-    fn new(screenshot: Option<String>) -> Self {
+    fn new(screenshot: Option<String>, ctx: egui::Context) -> Self {
         let rscript_path = detect_rscript().map(|p| p.display().to_string()).unwrap_or_default();
         let (r_connected, r_status_detail) = test_rscript(&rscript_path);
         let ai_backends = ai::detect();
@@ -116,6 +122,7 @@ impl App {
             rscript_path, r_connected, r_status_detail,
             ai_backends, ai_selected: 0, ai_prompt: String::new(), ai_language: 0, ai_privacy: ai::Privacy::default(), ai_mode: false,
             ai_status, ai_result: None, registry, show_ai: false, last_graph: None, open_browser_next: false, renaming: None, settings_shown: false, setup: setup_ui::Setup::new(),
+            ctx, job: None, waiting: Default::default(), r_new: false,
         };
         if let Ok(dir) = std::env::current_dir() {
             if let Some(w) = project::check(&dir) { a.log.push((Kind::Err, w)); }
@@ -165,47 +172,11 @@ impl App {
             a.log.push((Kind::Banner, format!("\u{1f}{:<10}\u{1f}{v}", format!("{k}:"))));
         }
         a.log.push((Kind::Text, String::new()));
+        a.warm_up();
         if a.screenshot.is_some() {
             for c in ["sysuse", "summarize", "regress bwt age lwt smoke"] { a.submit(c.into()); }
         }
         a
-    }
-
-    fn submit(&mut self, cmd: String) {
-        let cmd = cmd.trim().to_string();
-        if cmd.is_empty() { return; }
-        let (lines, graph, browse, open_dialog) = if let Some(code) = r_code(&cmd) {
-            (self.run_r(code), None, false, false)
-        } else {
-            let out = self.interp.run(&cmd);
-            (out.lines, out.graph, out.browse, out.open_dialog)
-        };
-        let ok = !lines.iter().any(|l| l.0 == Kind::Err);
-        self.log.extend(lines);
-        self.log.push((Kind::Text, String::new()));
-        self.history.push((cmd, ok));
-        self.hist_pos = None;
-        if graph.is_some() { self.last_graph = graph.clone(); self.graph = graph; }
-        if browse || std::mem::take(&mut self.open_browser_next) { self.show_browser = true; }
-        if open_dialog { self.open_file(); }
-        if self.log.len() > 20000 { self.log.drain(0..5000); }
-    }
-
-    fn run_r(&self, code: &str) -> Vec<(Kind, String)> {
-        let mut lines = vec![(Kind::Cmd, format!(". r {code}"))];
-        if code.trim().is_empty() {
-            lines.push((Kind::Err, "type R code after r, for example: r print(mean(c(2, 4, 6)))".into()));
-            return lines;
-        }
-        if !self.r_connected {
-            lines.push((Kind::Err, "R is not connected. Open Settings to find or choose Rscript.".into()));
-            return lines;
-        }
-        match run_rscript(&self.rscript_path, code) {
-            Ok(output) => lines.extend(output),
-            Err(e) => lines.push((Kind::Err, e)),
-        }
-        lines
     }
 
     fn open_file(&mut self) {
@@ -261,8 +232,10 @@ impl App {
 
 impl eframe::App for App {
     fn update(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
-        self.frame += 1;
+        self.poll_job();
         self.poll_ai(ctx);
+        // a screenshot waits until its commands are done
+        if self.job.is_none() || self.frame < 100 { self.frame += 1; }
         if let Some(path) = self.screenshot.clone() {
             ctx.request_repaint();
             if self.frame == 120 { ctx.send_viewport_cmd(egui::ViewportCommand::Screenshot(Default::default())); }
@@ -416,7 +389,8 @@ impl eframe::App for App {
 
         self.settings_window(ctx);
 
-        self.setup.poll();
+        if self.setup.poll() { self.r_new = true; }
+        if self.r_new && self.job.is_none() { self.r_new = false; self.interp.lost_r(); self.warm_up(); } // R was just installed: use it
         // ---------- status bar ----------
         egui::TopBottomPanel::bottom("status").show(ctx, |ui| {
             let ds = &self.interp.ds;
@@ -439,6 +413,13 @@ impl eframe::App for App {
         // ---------- command + AI composer ----------
         // ---------- composer, as Pelican Down chrome.rs composer(): one rounded card, inline buttons ----------
         egui::TopBottomPanel::bottom("command").frame(egui::Frame::NONE.fill(look::of(ctx.style().visuals.dark_mode).page).inner_margin(egui::Margin::symmetric(16, 10))).show(ctx, |ui| {
+            if let Some(cmd) = self.running().map(String::from) {
+                ui.horizontal(|ui| {
+                    ui.spinner();
+                    ui.label(RichText::new(format!("Running: {}", commands::short(&cmd, 80))).size(TYPE_SMALL).color(pl.accent));
+                    if look::tool(ui, "Close", "Stop", true, false).on_hover_text("Stop this command and the ones waiting").clicked() { self.stop_job(); }
+                });
+            }
             if !self.ai_status.is_empty() && self.ai_mode {
                 ui.label(RichText::new(&self.ai_status).size(TYPE_SMALL).color(if self.ai_result.is_some() { pl.accent } else { pl.quiet }));
             }
@@ -923,7 +904,7 @@ fn main() -> eframe::Result<()> {
     eframe::run_native("Pelican Stats", opts, Box::new(move |cc| {
         look::fonts(&cc.egui_ctx, true);
         set_theme(&cc.egui_ctx, 1);
-        Ok(Box::new(App::new(shot)))
+        Ok(Box::new(App::new(shot, cc.egui_ctx.clone())))
     }))
 }
 

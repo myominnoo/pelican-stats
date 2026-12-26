@@ -2,7 +2,7 @@
 use crate::data::*;
 use crate::expr::{self, Value};
 
-#[derive(Clone, Copy, PartialEq)]
+#[derive(Clone, Copy, PartialEq, Debug)]
 /// `Banner` lines are "art\u{1f}key\u{1f}value", drawn in colour like a system-info screen.
 pub enum Kind { Cmd, Text, Err, Banner }
 
@@ -12,7 +12,12 @@ pub enum Graph {
     Scatter { x: String, y: String, pts: Vec<[f64; 2]>, fit: Option<(f64, f64)> },
 }
 
+#[derive(Default)]
 pub struct Out { pub lines: Vec<(Kind, String)>, pub graph: Option<Graph>, pub browse: bool, pub open_dialog: bool }
+
+impl Out {
+    pub fn error(line: &str, message: &str) -> Self { Out { lines: vec![(Kind::Cmd, format!(". {line}")), (Kind::Err, message.into())], ..Default::default() } }
+}
 
 pub struct Parsed { pub cmd: String, pub args: Vec<String>, pub rest: String, pub ifexp: Option<String>, pub inr: Option<(usize, usize)>, pub opts: String }
 
@@ -125,8 +130,38 @@ impl Interp {
         }
     }
 
-    /// The private R with the current data in it, or None (not installed, or failed to start).
+    /// What the window draws while a command runs: the same data (shared, not copied), no R.
+    pub fn view(&self) -> Self { Interp { ds: self.ds.clone(), frames: self.frames.clone(), r: None, r_tried: false, r_in_sync: false } }
+    pub fn r_pid(&self) -> Option<u32> { self.r.as_ref().map(|r| r.pid()) }
+    pub fn warm_up(&mut self) { self.r_session(); }
+    /// R is gone or new: start it again when a command needs it, and send the data again.
+    pub fn lost_r(&mut self) { self.r = None; self.r_tried = false; self.r_in_sync = false; }
+
+    /// Run the user's own R code with the active dataset as `pelican_data`; None without private R.
+    /// A dataset changed by the code comes back to the window.
+    pub fn r_code(&mut self, code: &str) -> Option<Result<Vec<(Kind, String)>, String>> {
+        let has_data = !self.ds.vars.is_empty();
+        let r = if has_data { self.r_with_data()? } else { self.r_session()? };
+        let out = match r.user_code(code) { Ok(o) => o, Err(e) => return Some(Err(e)) };
+        let mut lines: Vec<(Kind, String)> = out.lines().map(|l| (Kind::Text, l.to_string())).collect();
+        if r.data_changed() {
+            match r.pull() {
+                Ok(mut ds) => {
+                    (ds.label, ds.path, ds.changed) = (self.ds.label.clone(), self.ds.path.clone(), true);
+                    self.ds = ds;
+                    self.frames.name_active("r_data");
+                    self.r_in_sync = true;
+                    lines.push((Kind::Text, "(the active dataset changed)".into()));
+                }
+                Err(e) => lines.push((Kind::Err, e)),
+            }
+        } else if lines.is_empty() { lines.push((Kind::Text, "(R finished without text output)".into())); }
+        Some(Ok(lines))
+    }
+
+    /// The private R, started when it is not running, or None (not installed, or failed to start).
     fn r_session(&mut self) -> Option<&mut crate::rbridge::Session> {
+        if self.r.as_mut().is_some_and(|r| r.ended()) { self.lost_r(); }
         if !self.r_tried {
             self.r_tried = true;
             let pin = crate::runtime::RPin::shipped().ok()?;
@@ -193,7 +228,7 @@ impl Interp {
     }
 
     pub fn run(&mut self, line: &str) -> Out {
-        let mut o = Out { lines: vec![(Kind::Cmd, format!(". {line}"))], graph: None, browse: false, open_dialog: false };
+        let mut o = Out { lines: vec![(Kind::Cmd, format!(". {line}"))], ..Default::default() };
         if let Err(e) = self.exec(line, &mut o) {
             o.lines.push((Kind::Err, e));
         }
@@ -1000,6 +1035,17 @@ mod tests {
         let r = it.r_with_data().unwrap();
         assert_eq!(r.eval("cat(pelican_data$code[1], class(pelican_data$day))").unwrap(), "007 Date\n");
         let _ = std::fs::remove_file(&f);
+        // the user's R code sees the data and can change it; R can be interrupted and goes on
+        assert_eq!(it.r_code("nrow(pelican_data)").unwrap().unwrap()[0].1, "[1] 2");
+        it.r_code("pelican_data$w <- 5; warning('look')").unwrap().map(|l| assert!(l[0].1.contains("look"))).unwrap();
+        assert!(it.ds.find("w").is_some() && it.ds.changed);
+        let pid = it.r_pid().unwrap();
+        let stop = std::thread::spawn(move || { std::thread::sleep(std::time::Duration::from_millis(300)); crate::rbridge::interrupt(pid); });
+        let t = std::time::Instant::now();
+        assert!(it.r_code("Sys.sleep(20)").unwrap().unwrap_err().contains("stopped"));
+        assert!(t.elapsed().as_secs() < 5);
+        stop.join().unwrap();
+        assert_eq!(it.r_code("nrow(pelican_data)").unwrap().unwrap()[0].1, "[1] 2", "R and its data are still there");
     }
 
     #[test]
